@@ -154,7 +154,7 @@ const HeaderCarousel = memo(() => {
   // Renderizar slide principal
   const renderMainSlide = useCallback((image, index) => {
     const slide = mainSlides.current[index] || { 
-      title: 'Tassili Fashion', 
+      title: 'ReghaïaCommerce Fashion', 
       description: 'Votre destination mode préférée' 
     };
     

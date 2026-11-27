@@ -2,7 +2,7 @@
 
 import { GLOBALTYPES } from './globalTypes';
 import { postDataAPI, getDataAPI, patchDataAPI, deleteDataAPI } from '../../utils/fetchData';
-import { imageUpload } from '../../utils/imageUpload';
+import { imageUpload2 } from '../../utils/imageUpload2';
 import { createNotify } from './notifyAction'; // ✅ Importar createNotify
 
 export const BOUTIQUE_PRODUCT_TYPES = {
@@ -51,7 +51,7 @@ export const createBoutiqueProduct = ({
 
     if (newImages.length > 0) {
       console.log(`📤 Subiendo ${newImages.length} imagen(es)...`);
-      const uploaded = await imageUpload(newImages);
+      const uploaded = await imageUpload2(newImages);
       finalImages = [...existingImages, ...uploaded];
     } else {
       finalImages = existingImages;
@@ -131,7 +131,7 @@ export const updateBoutiqueProduct = ({
       const existingImages = images.filter(img => img.isExisting);
 
       if (newImages.length > 0) {
-        const uploaded = await imageUpload(newImages);
+        const uploaded = await imageUpload2(newImages);
         finalImages = [...existingImages, ...uploaded];
       } else {
         finalImages = existingImages;

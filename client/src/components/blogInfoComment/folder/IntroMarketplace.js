@@ -43,7 +43,7 @@ const IntroMarketplace = () => {
             <div className="p-1 text-center">
               {/* Título destacado */}
               <h1 className="fw-bold display-5 mb-3 text-gradient">
-                 <span className="text-primary">{t('tassili')}</span>  <span className="text-primary">{t('tituloPrincipaleparte3')}</span>
+                 <span className="text-primary">{t('ReghaïaCommerce')}</span>  <span className="text-primary">{t('tituloPrincipaleparte3')}</span>
               </h1>
 
               {/* Subtítulo breve */}

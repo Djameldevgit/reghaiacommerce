@@ -75,7 +75,7 @@ export const aprobarProducto = (id, token, auth, socket, productData) => async (
   try {
     console.log('✅ aprobarProducto llamado:', id);
 
-    const res = await putDataAPI(`admin/boutique-products/aprobar/${id}`, {}, token);
+    const res = await putDataAPI(`admin/boutiques/aprobar/${id}`, {}, token);
 
     dispatch({
       type: BOUTIQUE_APPROVE_TYPES.APROBAR_PRODUCT,

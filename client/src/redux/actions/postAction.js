@@ -1,7 +1,7 @@
 
 // 📂 actions/postAction.js - VERSIÓN LIMPIA
 import { GLOBALTYPES } from './globalTypes'
-import { imageUpload } from '../../utils/imageUpload'
+import { imageUpload2 } from '../../utils/imageUpload2'
 import { postDataAPI, getDataAPI, patchDataAPI, deleteDataAPI } from '../../utils/fetchData'
 import { createNotify, removeNotify } from './notifyAction'
 import axios from 'axios'
@@ -86,7 +86,7 @@ export const createPost = ({ postData, images, auth, socket }) => async (dispatc
     dispatch({ type: GLOBALTYPES.ALERT, payload: { loading: true } });
 
     if (images.length > 0) {
-      media = await imageUpload(images);
+      media = await imageUpload2(images);
     }
 
     const postToSend = {
@@ -225,7 +225,7 @@ export const updatePost = ({
 
     if (newImages.length > 0) {
       console.log(`📤 Subiendo ${newImages.length} imágenes nuevas...`);
-      media = await imageUpload(newImages);
+      media = await imageUpload2(newImages);
     }
 
     const finalImages = [

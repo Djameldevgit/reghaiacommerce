@@ -41,7 +41,7 @@ const PaymentBoutique = () => {
       icon: <FaMoneyBillWave size={24} />,
       account: 'CP 12345678',
       cle: '01',
-      titulaire: 'DJAMEL TASSILI',
+      titulaire: 'DjameL ReghaïaCommerce',
       centre: 'ALGER CENTRE',
       instructions: 'Effectuez le virement à ce CCP et envoyez-nous la référence'
     },
@@ -49,7 +49,7 @@ const PaymentBoutique = () => {
       name: 'BaridiMob',
       icon: <FaMobileAlt size={24} />,
       number: '07XX XX XX XX',
-      titulaire: 'DJAMEL TASSILI',
+      titulaire: 'DJAMEL ReghaïaCommerce',
       instructions: 'Effectuez le transfert BaridiMob et notez le code de transaction'
     },
     edahabia: {

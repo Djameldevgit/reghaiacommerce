@@ -45,7 +45,7 @@ const CarouselHome = memo(() => {
   const getSlideData = useCallback((index) => {
     const slide = validSlides[index];
     return {
-      title: slide?.title || 'Bienvenue sur Tassili Market',
+      title: slide?.title || 'Bienvenue sur ReghaïaCommerce Market place',
       description: slide?.description || 'Votre destination mode préférée en Algérie',
       link: slide?.link || null,
       linkType: slide?.linkType || 'none',

@@ -1,4 +1,4 @@
-// models/videoModel.js - VERSIÓN CON CAMPOS COMERCIALES (+ música, geolocalización, ventas)
+ 
 
 const mongoose = require('mongoose');
 

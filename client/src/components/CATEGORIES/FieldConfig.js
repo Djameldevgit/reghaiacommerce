@@ -1849,9 +1849,163 @@ export const DYNAMIC_FIELDS_CONFIG = {
         step5: ['images']
       }
     }
+  },
+
+
+
+
+
+
+
+
+
+ 
+  'pieces-detachees': {
+    step2: [],
+    step3: [],
+    step4: [],
+    step5: [],
+    subCategories: {
+      'smartphones': {
+        step2: ['marque', 'modele', 'reference', 'copie', 'memoire', 'couleur', 'etat', 'os', 'appareil', 'cameraFrontal', 'tailleEcran', 'ram', 'connectivite', 'doublePuce', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'telephones-cellulaires': {
+        step2: ['marque', 'modele', 'reference', 'copie', 'memoire', 'couleur', 'etat', 'os', 'ram', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'tablettes': {
+        step2: ['marque', 'modele', 'reference', 'copie', 'memoire', 'couleur', 'etat', 'os', 'appareil', 'tailleEcran', 'ram', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'fixes-fax': {
+        step2: ['marque', 'modele', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'smartwatchs': {
+        step2: ['marque', 'modele', 'couleur', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'pieces-rechange-telephone': {
+        step2: ['typeAccessoire', 'marque', 'modele', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'offres-abonnements': {
+        step2: ['marque', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'accessoires-telephone': {
+        step2: ['typeAccessoire', 'marque', 'couleur', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'protection-antichoc': {
+        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'ecouteurs-son': {
+        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'chargeurs-cables': {
+        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'supports-stabilisateurs': {
+        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'manettes-telephone': {
+        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'vr-telephone': {
+        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'power-banks': {
+        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'stylets': {
+        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      },
+      'cartes-memoire': {
+        step2: ['memoire', 'marque', 'etat', 'description'],
+        step3: ['price', 'typeOffre', 'livraison'],
+        step4: ['wilaya', 'telephone', 'email'],
+        step5: ['images']
+      }
+    }
   }
 
+
+
+
+
+
+
+
+
+
+
+
+
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // ============ FUNCIONES UTILITARIAS ============
 

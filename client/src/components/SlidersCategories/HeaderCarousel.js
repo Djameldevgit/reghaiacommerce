@@ -14,14 +14,14 @@ const HeaderCarousel = memo(() => {
   
   // ===== URLs DIRECTAS DE CLOUDINARY =====
   const mainImages = [
-    "https://res.cloudinary.com/dfjipgj2o/image/upload/v1773265475/automobile_sxuh2c.png",
+    "https://res.cloudinary.com/dzd58nm3l/image/upload/v1796070447/000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000_ppsu7n.png",
     "https://res.cloudinary.com/dfjipgj2o/image/upload/v1773265553/immobiler_ukz4xk.png",
      "https://res.cloudinary.com/dfjipgj2o/image/upload/v1773122713/caoumiajj2_isoynj.jpg"
     
   ];
 
   const sideImages = [
-    "https://res.cloudinary.com/dfjipgj2o/image/upload/v1773122901/carousjhjhj_rdunbx.png",
+    "https://res.cloudinary.com/dzd58nm3l/image/upload/v1796070365/0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000_tx5kmk.png",
     "https://res.cloudinary.com/dfjipgj2o/image/upload/v1773122893/carousjhjhj2_ra5znt.png",
     "https://res.cloudinary.com/dfjipgj2o/image/upload/v1773122901/carousjhjhj_rdunbx.png"
     

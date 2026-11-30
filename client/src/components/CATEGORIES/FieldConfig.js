@@ -1854,125 +1854,475 @@ export const DYNAMIC_FIELDS_CONFIG = {
 
 
 
-
-
-
-
-
  
-  'pieces-detachees': {
+
+
+    // ==================== PIECES DETACHEES ====================
+    'pieces-detachees': {
+      step2: [],
+      step3: [],
+      step4: [],
+      step5: [],
+      subCategories: {
+        'alarme-securite': {
+          step2: ['marque', 'modele', 'typeAlarme', 'garantie', 'etat', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images']
+        },
+        'nettoyage-entretien': {
+          step2: ['marque', 'typeProduit', 'contenance', 'etat', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images']
+        },
+        'outils-diagnostics': {
+          step2: ['marque', 'modele', 'compatibilite', 'garantie', 'etat', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images']
+        },
+        'lubrifiants': {
+          step2: ['marque', 'typeHuile', 'viscosite', 'contenance', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images']
+        },
+        'pieces-vehicules': {
+          step2: ['marque', 'modele', 'compatibilite', 'etat', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images']
+        },
+        'autres-pieces': {
+          step2: ['marque', 'modele', 'etat', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images']
+        },
+  
+        // ========== SUBCATEGORÍAS CON NIVEL 3 (articleTypes) ==========
+        'pieces-automobiles': {
+          step2: ['marque', 'modele', 'compatibilite', 'garantie', 'etat', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images'],
+          articleTypes: {
+            'moteur-transmission': {
+              step2: ['marque', 'modele', 'compatibilite', 'garantie', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'suspension-direction': {
+              step2: ['marque', 'modele', 'compatibilite', 'garantie', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'pieces-interieur': {
+              step2: ['marque', 'modele', 'compatibilite', 'couleur', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'carrosserie': {
+              step2: ['marque', 'modele', 'compatibilite', 'couleur', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'optiques-eclairage': {
+              step2: ['marque', 'modele', 'compatibilite', 'typeEclairage', 'garantie', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'vitres-pare-brise': {
+              step2: ['marque', 'modele', 'compatibilite', 'typeVitre', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'pneus-jantes': {
+              step2: ['marque', 'modele', 'dimension', 'typePneu', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'housses-tapis': {
+              step2: ['marque', 'modele', 'compatibilite', 'couleur', 'matiere', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'batteries-auto': {
+              step2: ['marque', 'modele', 'capacite', 'tension', 'garantie', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'sono-multimedia': {
+              step2: ['marque', 'modele', 'compatibilite', 'puissance', 'garantie', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'sieges-auto': {
+              step2: ['marque', 'modele', 'groupeAge', 'norme', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'autres-pieces-auto': {
+              step2: ['marque', 'modele', 'compatibilite', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            }
+          }
+        },
+        'pieces-moto': {
+          step2: ['marque', 'modele', 'compatibilite', 'garantie', 'etat', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images'],
+          articleTypes: {
+            'casques-protections': {
+              step2: ['marque', 'modele', 'taille', 'norme', 'couleur', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'pneus-jantes-moto': {
+              step2: ['marque', 'modele', 'dimension', 'typePneu', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'optiques-eclairage-moto': {
+              step2: ['marque', 'modele', 'compatibilite', 'typeEclairage', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'accessoires-moto': {
+              step2: ['marque', 'modele', 'compatibilite', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'autres-pieces-moto': {
+              step2: ['marque', 'modele', 'compatibilite', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            }
+          }
+        },
+        'pieces-bateaux': {
+          step2: ['marque', 'modele', 'compatibilite', 'garantie', 'etat', 'description'],
+          step3: ['price', 'typeOffre', 'livraison'],
+          step4: ['wilaya', 'telephone', 'email'],
+          step5: ['images'],
+          articleTypes: {
+            'moteurs-bateau': {
+              step2: ['marque', 'modele', 'puissance', 'typeMoteur', 'garantie', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'pieces-bateau': {
+              step2: ['marque', 'modele', 'compatibilite', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'accessoires-bateau': {
+              step2: ['marque', 'modele', 'compatibilite', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            },
+            'autres-pieces-bateaux': {
+              step2: ['marque', 'modele', 'compatibilite', 'etat', 'description'],
+              step3: ['price', 'typeOffre', 'livraison'],
+              step4: ['wilaya', 'telephone', 'email'],
+              step5: ['images']
+            }
+          }
+        }
+      }
+    },
+
+
+
+
+
+  'sport': {
     step2: [],
     step3: [],
     step4: [],
     step5: [],
     subCategories: {
-      'smartphones': {
-        step2: ['marque', 'modele', 'reference', 'copie', 'memoire', 'couleur', 'etat', 'os', 'appareil', 'cameraFrontal', 'tailleEcran', 'ram', 'connectivite', 'doublePuce', 'description'],
+      'sport-aquatiques': {
+        step2: ['marque', 'modele', 'typeSport', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
         step5: ['images']
       },
-      'telephones-cellulaires': {
-        step2: ['marque', 'modele', 'reference', 'copie', 'memoire', 'couleur', 'etat', 'os', 'ram', 'description'],
+      'equitation': {
+        step2: ['marque', 'modele', 'taille', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
         step5: ['images']
       },
-      'tablettes': {
-        step2: ['marque', 'modele', 'reference', 'copie', 'memoire', 'couleur', 'etat', 'os', 'appareil', 'tailleEcran', 'ram', 'description'],
+      'petanque': {
+        step2: ['marque', 'modele', 'matiere', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
         step5: ['images']
       },
-      'fixes-fax': {
-        step2: ['marque', 'modele', 'etat', 'description'],
+      'autres-sports': {
+        step2: ['marque', 'modele', 'typeSport', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
         step5: ['images']
       },
-      'smartwatchs': {
-        step2: ['marque', 'modele', 'couleur', 'etat', 'description'],
+
+      // ========== SUBCATEGORÍAS CON NIVEL 3 (articleTypes) ==========
+      'football': {
+        step2: ['marque', 'modele', 'taille', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
+        step5: ['images'],
+        articleTypes: {
+          'ballons-buts': {
+            step2: ['marque', 'modele', 'taille', 'matiere', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'equipements-accessoires-foot': {
+            step2: ['marque', 'modele', 'typeEquipement', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'chaussures-football': {
+            step2: ['marque', 'modele', 'taille', 'typeSemelle', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'vetements-football': {
+            step2: ['marque', 'modele', 'taille', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          }
+        }
       },
-      'pieces-rechange-telephone': {
-        step2: ['typeAccessoire', 'marque', 'modele', 'etat', 'description'],
+      'hand-voley-basket': {
+        step2: ['marque', 'modele', 'taille', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
+        step5: ['images'],
+        articleTypes: {
+          'equipements-accessoires-basket': {
+            step2: ['marque', 'modele', 'typeEquipement', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'ballons-buts-filets': {
+            step2: ['marque', 'modele', 'taille', 'matiere', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'chaussures-basket': {
+            step2: ['marque', 'modele', 'taille', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'vetements-basket': {
+            step2: ['marque', 'modele', 'taille', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          }
+        }
       },
-      'offres-abonnements': {
-        step2: ['marque', 'description'],
+      'sport-combat': {
+        step2: ['marque', 'modele', 'taille', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
+        step5: ['images'],
+        articleTypes: {
+          'tenue-combat': {
+            step2: ['marque', 'modele', 'taille', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'gants-casques': {
+            step2: ['marque', 'modele', 'taille', 'poids', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'autres-accessoires-combat': {
+            step2: ['marque', 'modele', 'typeAccessoire', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          }
+        }
       },
-      'accessoires-telephone': {
-        step2: ['typeAccessoire', 'marque', 'couleur', 'etat', 'description'],
+      'fitness-musculation': {
+        step2: ['marque', 'modele', 'poidsMax', 'garantie', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
+        step5: ['images'],
+        articleTypes: {
+          'bancs-presses': {
+            step2: ['marque', 'modele', 'poidsMax', 'garantie', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'poids-halteres': {
+            step2: ['marque', 'modele', 'poids', 'matiere', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'tapis-roulants': {
+            step2: ['marque', 'modele', 'puissance', 'vitesseMax', 'garantie', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'velos-rameurs': {
+            step2: ['marque', 'modele', 'typeAppareil', 'garantie', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'autres-equipements-fitness': {
+            step2: ['marque', 'modele', 'typeEquipement', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          }
+        }
       },
-      'protection-antichoc': {
-        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+      'natation': {
+        step2: ['marque', 'modele', 'taille', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
+        step5: ['images'],
+        articleTypes: {
+          'lunettes-natation': {
+            step2: ['marque', 'modele', 'typeLunette', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'bonnets': {
+            step2: ['marque', 'modele', 'matiere', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'palmes': {
+            step2: ['marque', 'modele', 'taille', 'matiere', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'planches-flotteurs': {
+            step2: ['marque', 'modele', 'taille', 'matiere', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'maillots-combinaisons': {
+            step2: ['marque', 'modele', 'taille', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'autres-accessoires-natation': {
+            step2: ['marque', 'modele', 'typeAccessoire', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          }
+        }
       },
-      'ecouteurs-son': {
-        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+      'velos-trotinettes': {
+        step2: ['marque', 'modele', 'taille', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
+        step5: ['images'],
+        articleTypes: {
+          'vetements-chaussures-velo': {
+            step2: ['marque', 'modele', 'taille', 'couleur', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'velos': {
+            step2: ['marque', 'modele', 'tailleRoue', 'typeVelo', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'trotinettes': {
+            step2: ['marque', 'modele', 'puissance', 'autonomie', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'equipements-accessoires-velo': {
+            step2: ['marque', 'modele', 'typeEquipement', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          }
+        }
       },
-      'chargeurs-cables': {
-        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
+      'sports-raquette': {
+        step2: ['marque', 'modele', 'typeSport', 'etat', 'description'],
         step3: ['price', 'typeOffre', 'livraison'],
         step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
-      },
-      'supports-stabilisateurs': {
-        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
-        step3: ['price', 'typeOffre', 'livraison'],
-        step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
-      },
-      'manettes-telephone': {
-        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
-        step3: ['price', 'typeOffre', 'livraison'],
-        step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
-      },
-      'vr-telephone': {
-        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
-        step3: ['price', 'typeOffre', 'livraison'],
-        step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
-      },
-      'power-banks': {
-        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
-        step3: ['price', 'typeOffre', 'livraison'],
-        step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
-      },
-      'stylets': {
-        step2: ['typeAccessoire', 'marque', 'etat', 'description'],
-        step3: ['price', 'typeOffre', 'livraison'],
-        step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
-      },
-      'cartes-memoire': {
-        step2: ['memoire', 'marque', 'etat', 'description'],
-        step3: ['price', 'typeOffre', 'livraison'],
-        step4: ['wilaya', 'telephone', 'email'],
-        step5: ['images']
+        step5: ['images'],
+        articleTypes: {
+          'tennis': {
+            step2: ['marque', 'modele', 'poids', 'typeRaquette', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'tennis-table': {
+            step2: ['marque', 'modele', 'typeRaquette', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          },
+          'autre-raquette': {
+            step2: ['marque', 'modele', 'typeRaquette', 'etat', 'description'],
+            step3: ['price', 'typeOffre', 'livraison'],
+            step4: ['wilaya', 'telephone', 'email'],
+            step5: ['images']
+          }
+        }
       }
     }
   }
-
-
-
 
 
 

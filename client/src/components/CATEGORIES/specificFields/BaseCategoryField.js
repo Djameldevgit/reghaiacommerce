@@ -23,7 +23,8 @@ import EmailField from '../camposComun/EmailField';
  
 import ModeloField from '../camposComun/ModeloField';
 import MarcaField from '../camposComun/MarcaField';
-
+import CamposComunField from '../camposComun/CamposComunField';
+ 
 const BaseCategoryField = ({ 
   fieldName,
   mainCategory,
@@ -295,18 +296,22 @@ const BaseCategoryField = ({
           }
           
           const FieldComponent = fieldComponents[fieldKey];
-          
           if (!FieldComponent) {
             return (
               <div key={fieldKey} className="col-12 col-md-6">
-                <div className="alert alert-warning p-2 small">
-                  <i className="fas fa-exclamation-triangle me-1"></i>
-                  Champ non configuré: {fieldKey}
+                <div className="field-wrapper p-3 border rounded bg-light h-100">
+                  {CamposComunField(fieldKey, {
+                    postData,
+                    handleChangeInput,
+                    isRTL,
+                    t,
+                    mainCategory,
+                    subCategory,
+                  })}
                 </div>
               </div>
             );
           }
-          
           return (
             <div key={fieldKey} className="col-12 col-md-6">
               <div className="field-wrapper p-3 border rounded bg-light h-100">

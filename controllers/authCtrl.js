@@ -42,11 +42,16 @@ const authCtrl = {
             const access_token = createAccessToken({id: newUser._id})
             const refresh_token = createRefreshToken({id: newUser._id})
     
-            res.cookie('refreshtoken', refresh_token, {
-                httpOnly: true,
-                path: '/api/refresh_token',
-                maxAge: 30*24*60*60*1000 // 30 jours
-            })
+           // ❌ ANTES (los 4 sitios)
+           res.cookie('refreshtoken', refresh_token, {
+            httpOnly: true,
+            path: '/',                    // ← ✅ CRÍTICO
+            sameSite: 'lax',              // ← ✅ necesario para dev
+            secure: false,                // ← ✅ false en dev (true en prod con HTTPS)
+            maxAge: 30*24*60*60*1000
+        })
+
+ 
     
             await newUser.save()
     
@@ -78,12 +83,16 @@ const authCtrl = {
             const access_token = createAccessToken({id: user._id})
             const refresh_token = createRefreshToken({id: user._id})
 
-            res.cookie('refreshtoken', refresh_token, {
-                httpOnly: true,
-                path: '/api/refresh_token',
-                maxAge: 30*24*60*60*1000 // 30 jours
-            })
+           // ❌ ANTES (los 4 sitios)
+           res.cookie('refreshtoken', refresh_token, {
+            httpOnly: true,
+            path: '/',                    // ← ✅ CRÍTICO
+            sameSite: 'lax',              // ← ✅ necesario para dev
+            secure: false,                // ← ✅ false en dev (true en prod con HTTPS)
+            maxAge: 30*24*60*60*1000
+        })
 
+ 
             res.json({
                 msg: 'Connexion réussie !',
                 access_token,
@@ -264,12 +273,17 @@ const authCtrl = {
             const access_token = createAccessToken({ id: user._id });
             const refresh_token = createRefreshToken({ id: user._id });
 
-            res.cookie("refreshtoken", refresh_token, {
-                httpOnly: true,
-                path: "/api/refresh_token",
-                maxAge: 30 * 24 * 60 * 60 * 1000 // 30 jours
-            });
+          // ❌ ANTES (los 4 sitios)
+ 
 
+// ✅ DESPUÉS (los 4 sitios)
+res.cookie('refreshtoken', refresh_token, {
+    httpOnly: true,
+    path: '/',                    // ← ✅ CRÍTICO
+    sameSite: 'lax',              // ← ✅ necesario para dev
+    secure: false,                // ← ✅ false en dev (true en prod con HTTPS)
+    maxAge: 30*24*60*60*1000
+})
             res.json({
                 msg: "Connexion réussie !",
                 access_token,

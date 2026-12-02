@@ -8,12 +8,12 @@ import { useParams } from 'react-router-dom'; // por si acaso
 const IMAGES_BY_CATEGORY = {
   vehicules: {
     main: [
-      "https://res.cloudinary.com/dfjipgj2o/image/upload/v1773266802/caoumiajj_rnev3f.jpg",
-      'https://res.cloudinary.com/dfjipgj2o/image/upload/v1773123129/caoumiajj_ywdbrh.jpg',
-       "https://images.unsplash.com/photo-1508798179027-a00aa5326443?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fHZlaGljdWxlc3xlbnwwfHwwfHx8MA%3D%3D"
+      "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&h=600&q=80",
+      'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&h=600&q=80',
+       "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&h=600&q=80"
     ],
     side: [
-      'https://plus.unsplash.com/premium_photo-1742418773865-5b8956a240c6?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTN8fHZlaGljdWxlc3xlbnwwfHwwfHx8MA%3D%3D',
+      'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&h=600&q=80',
       'https://www.google.com/imgres?imgurl=https%3A%2F%2Fimg.freepik.com%2Fvector-premium%2Fmotocicleta-deportiva-azul-negra-aislada-sobre-fondo-transparente_1190923-3559.jpg%3Fsemt%3Dais_rp_50_assets%26w%3D740%26q%3D80&tbnid=UWuv9qsIDeRZcM&vet=10CAUQxiAoAWoXChMI4MGg_-yYkwMVAAAAAB0AAAAAEAc..i&imgrefurl=https%3A%2F%2Fwww.freepik.es%2Fvectores%2Fmotos-png%2F3&docid=Qj-3xghxPDvAsM&w=740&h=740&q=motos%20png&ved=0CAUQxiAoAWoXChMI4MGg_-yYkwMVAAAAAB0AAAAAEAc',
     "https://plus.unsplash.com/premium_photo-1661963005592-182d602c6a3f?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTN8fG1vdG9zfGVufDB8fDB8fHww"
     ]

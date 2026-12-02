@@ -8,9 +8,9 @@ dotenv.config();
 
 // Configuración
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'dfjipgj2o',
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'dzd58nm3l',
+  api_key: process.env.CLOUDINARY_API_KEY || '213848222123818' ,
+  api_secret: process.env.CLOUDINARY_API_SECRET || '1ug0ft6Q81wSnfgKpmqKy3bAMNc'
 });
 
 // Lista de categorías (slugs) que tienes en tu sistema

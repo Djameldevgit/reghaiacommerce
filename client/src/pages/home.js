@@ -1,50 +1,60 @@
-// src/pages/Home.jsx - VERSIÓN CORREGIDA (sin bucles)
+// src/pages/Home.jsx - VERSIÓN CON SECCIÓN DE VIDEOS
 
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useHistory } from 'react-router-dom';
-import {
-  getAllCategoriesWithPosts,
+import { 
+  getAllCategoriesWithPosts, 
   loadMoreCategories,
-  getSliderCategories,
+  getSliderCategories
 } from '../redux/actions/categoryAction';
 import { getBoutiquesForHome } from '../redux/actions/boutiqueAction';
 import { getFeaturedVideos, getPopularVideos } from '../redux/actions/videoAction';
 
-import { Container, Spinner, Alert, Button, Row, Col } from 'react-bootstrap';
+
+import { 
+  Container, 
+  Spinner, 
+  Alert,
+  Button,
+  Row,
+  Col,
+   
+} from 'react-bootstrap';
 import InfiniteScroll from 'react-infinite-scroll-component';
 import MainCategorySlider from '../components/SlidersCategories/CategorySlider';
 import HeaderCarousel from '../components/SlidersCategories/HeaderCarousel';
 import PostCard from '../components/post-card/PostCard';
 import BoutiquePostCard from '../components/boutique/BoutiquePostCard';
+ import VideoCard from '../components/VideoCard';
 
-import { ArrowRight, ChevronLeft, ChevronRight } from 'react-bootstrap-icons';
+import { ArrowRight, ChevronLeft, ChevronRight, PlayCircle } from 'react-bootstrap-icons';
+
+
+ 
 
 const Home = () => {
   const dispatch = useDispatch();
   const history = useHistory();
-
+  
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [dataLoaded, setDataLoaded] = useState(false);
-
-  // Refs para evitar dobles cargas y bucles
   const hasLoadedRef = useRef(false);
-  const loadingMoreRef = useRef(false);
   const boutiqueSliderRef = useRef(null);
   const videoSliderRef = useRef(null);
-
   const [showLeftArrow, setShowLeftArrow] = useState(false);
   const [showRightArrow, setShowRightArrow] = useState(true);
   const [showVideoLeftArrow, setShowVideoLeftArrow] = useState(false);
   const [showVideoRightArrow, setShowVideoRightArrow] = useState(true);
-
-  const { theme = 'light' } = useSelector((state) => state.theme || {});
-
+  
+  const { theme = 'light' } = useSelector(state => state.theme || {});
+  
   // Slider (todas las categorías)
-  const { sliderCategories = [], sliderLoading = false } = useSelector(
-    (state) => state.category || {}
-  );
-
+  const {
+    sliderCategories = [],
+    sliderLoading = false
+  } = useSelector((state) => state.category || {});
+  
   // Scroll infinito (categorías con posts)
   const {
     categories = [],
@@ -53,49 +63,47 @@ const Home = () => {
   } = useSelector((state) => state.category || {});
 
   const { homeBoutiques = [] } = useSelector((state) => state.boutique || {});
-
+  
   // Videos
-  const {
-    featuredVideos = [],
-    popularVideos = [],
-    loading: videoLoading,
-  } = useSelector((state) => state.video || {});
+  const { featuredVideos = [], popularVideos = [], loading: videoLoading } = useSelector((state) => state.video || {});
 
-  // ============================================================
-  // CARGA INICIAL (una sola vez)
-  // ============================================================
+  // Carga inicial
   useEffect(() => {
     if (hasLoadedRef.current) return;
+    
     hasLoadedRef.current = true;
-
+    
+    // Cargar slider (todas las categorías)
     dispatch(getSliderCategories());
-    dispatch(getAllCategoriesWithPosts(1, 6)); // antes: 2 → 6 para evitar disparo prematuro
+    
+    // Cargar primeras 2 categorías con posts (scroll infinito)
+    dispatch(getAllCategoriesWithPosts(1, 2));
     dispatch(getBoutiquesForHome(10));
+    
+    // Cargar videos destacados y populares
     dispatch(getFeaturedVideos(10));
     dispatch(getPopularVideos(10));
-  }, [dispatch]);
-
-  // Timeout de respaldo SOLO para quitar el spinner (no toca dataLoaded)
-  useEffect(() => {
+    
+    // Timeout de respaldo
     const timer = setTimeout(() => {
       if (!dataLoaded && !loading) {
         setInitialLoadDone(true);
+        setDataLoaded(true);
       }
     }, 5000);
+    
     return () => clearTimeout(timer);
-  }, [dataLoaded, loading]);
+  }, [dispatch]);
 
-  // Marcar datos como cargados cuando llegan las primeras categorías
+  // Monitorear cuando los datos del scroll están listos
   useEffect(() => {
     if (categories.length > 0 && !loading && !dataLoaded) {
       setDataLoaded(true);
       setInitialLoadDone(true);
     }
-  }, [categories.length, loading, dataLoaded]);
+  }, [categories, loading, dataLoaded]);
 
-  // ============================================================
-  // SCROLL BOUTIQUES
-  // ============================================================
+  // Verificar scroll de boutiques
   const checkScrollPosition = useCallback(() => {
     if (boutiqueSliderRef.current) {
       const { scrollLeft, scrollWidth, clientWidth } = boutiqueSliderRef.current;
@@ -104,6 +112,7 @@ const Home = () => {
     }
   }, []);
 
+  // Verificar scroll de videos
   const checkVideoScrollPosition = useCallback(() => {
     if (videoSliderRef.current) {
       const { scrollLeft, scrollWidth, clientWidth } = videoSliderRef.current;
@@ -119,7 +128,7 @@ const Home = () => {
       checkScrollPosition();
       return () => slider.removeEventListener('scroll', checkScrollPosition);
     }
-  }, [homeBoutiques.length, checkScrollPosition]);
+  }, [homeBoutiques, checkScrollPosition]);
 
   useEffect(() => {
     const slider = videoSliderRef.current;
@@ -128,36 +137,27 @@ const Home = () => {
       checkVideoScrollPosition();
       return () => slider.removeEventListener('scroll', checkVideoScrollPosition);
     }
-  }, [featuredVideos.length, checkVideoScrollPosition]);
+  }, [featuredVideos, checkVideoScrollPosition]);
 
   const scrollBoutiques = (direction) => {
     if (boutiqueSliderRef.current) {
       boutiqueSliderRef.current.scrollBy({
         left: direction === 'left' ? -300 : 300,
-        behavior: 'smooth',
+        behavior: 'smooth'
       });
     }
   };
 
-  // ============================================================
-  // SCROLL INFINITO (con guard anti-bucle)
-  // ============================================================
+  
+
+  // Scroll infinito
   const fetchMoreData = useCallback(() => {
-    if (!hasMoreCategories || loading || !dataLoaded) return;
-    if (loadingMoreRef.current) return;
-
-    loadingMoreRef.current = true;
-    dispatch(loadMoreCategories());
-
-    // Liberar el guard cuando termine la carga (o tras un fallback)
-    setTimeout(() => {
-      loadingMoreRef.current = false;
-    }, 800);
+    if (hasMoreCategories && !loading && dataLoaded) {
+      dispatch(loadMoreCategories());
+    }
   }, [dispatch, hasMoreCategories, loading, dataLoaded]);
 
-  // ============================================================
-  // NAVEGACIÓN
-  // ============================================================
+  // Navegación
   const handleCategoryClick = (slugOrObject, categoryNameParam) => {
     let slug, categoryName;
     if (typeof slugOrObject === 'object') {
@@ -180,49 +180,36 @@ const Home = () => {
     history.push('/boutiques/1');
   };
 
+  
+
   const handleBoutiqueClick = (boutiqueId) => {
     history.push(`/boutique/${boutiqueId}`);
   };
 
-  // ============================================================
-  // MEMOIZACIÓN
-  // ============================================================
-  const filterNormalPosts = useCallback((posts) => {
+ 
+  // Filtrar posts normales (excluir boutiques)
+  const filterNormalPosts = (posts) => {
     if (!posts) return [];
-    return posts.filter((post) => !post.isFromBoutique);
-  }, []);
+    return posts.filter(post => !post.isFromBoutique);
+  };
 
-  const filteredScrollCategories = useMemo(() => {
-    return categories.filter((category) => {
-      const categoryName = category.name?.toLowerCase() || '';
-      const categorySlug = category.slug?.toLowerCase() || '';
-      return (
-        categoryName !== 'boutique' &&
-        categoryName !== 'boutiques' &&
-        categorySlug !== 'boutique' &&
-        categorySlug !== 'boutiques'
-      );
-    });
-  }, [categories]);
+  // Filtrar categorías para el scroll (excluir boutiques)
+  const filteredScrollCategories = categories.filter(category => {
+    const categoryName = category.name?.toLowerCase() || '';
+    const categorySlug = category.slug?.toLowerCase() || '';
+    return categoryName !== 'boutique' && 
+           categoryName !== 'boutiques' && 
+           categorySlug !== 'boutique' && 
+           categorySlug !== 'boutiques';
+  });
 
-  const displayVideos =
-    featuredVideos.length > 0 ? featuredVideos : popularVideos;
+  // Videos a mostrar (priorizar destacados, luego populares)
+  const displayVideos = featuredVideos.length > 0 ? featuredVideos : popularVideos;
 
-  // ============================================================
-  // LOADING INICIAL
-  // ============================================================
-  if (
-    (sliderLoading || loading) &&
-    categories.length === 0 &&
-    !dataLoaded &&
-    !initialLoadDone
-  ) {
+  // Loading inicial
+  if ((sliderLoading || loading) && categories.length === 0 && !dataLoaded) {
     return (
-      <div
-        className={`min-vh-100 d-flex flex-column ${
-          theme === 'dark' ? 'bg-dark' : 'bg-light'
-        }`}
-      >
+      <div className={`min-vh-100 d-flex flex-column ${theme === 'dark' ? 'bg-dark' : 'bg-light'}`}>
         <Container className="flex-grow-1 d-flex align-items-center justify-content-center">
           <div className="text-center">
             <Spinner animation="border" variant="primary" size="lg" />
@@ -233,61 +220,54 @@ const Home = () => {
     );
   }
 
-  // ============================================================
-  // RENDER
-  // ============================================================
   return (
-    <div
-      className={`min-vh-100 d-flex flex-column ${
-        theme === 'dark' ? 'bg-dark text-light' : 'bg-light'
-      }`}
-    >
+    <div className={`min-vh-100 d-flex flex-column ${theme === 'dark' ? 'bg-dark text-light' : 'bg-light'}`}>
+      
       <HeaderCarousel />
-
+      
       <main className="flex-grow-1">
         {/* Slider - Toutes les catégories */}
         <section>
           <Container>
-            <MainCategorySlider
+            <MainCategorySlider 
               categories={sliderCategories}
-              onCategoryClick={handleCategoryClick}
+              onCategoryClick={handleCategoryClick}  
             />
           </Container>
         </section>
 
         <Container className="py-1">
+       
           {/* Section Boutiques */}
           {homeBoutiques.length > 0 && (
             <section className="mb-5">
               <div className="d-flex justify-content-between align-items-center mb-3">
                 <div>
                   <h5 className="h4 fw-bold mb-0">🏪 Boutiques</h5>
-                  <p className="text-muted mb-0 small">
-                    Découvrez nos boutiques partenaires
-                  </p>
+                  <p className="text-muted mb-0 small">Découvrez nos boutiques partenaires</p>
                 </div>
                 <div className="d-flex gap-2">
-                  <Button
-                    variant="outline-purple"
-                    className="rounded-circle p-2"
-                    onClick={() => scrollBoutiques('left')}
-                    disabled={!showLeftArrow}
+                  <Button 
+                    variant="outline-purple" 
+                    className="rounded-circle p-2" 
+                    onClick={() => scrollBoutiques('left')} 
+                    disabled={!showLeftArrow} 
                     style={{ width: '40px', height: '40px' }}
                   >
                     <ChevronLeft size={20} />
                   </Button>
-                  <Button
-                    variant="outline-purple"
-                    className="rounded-circle p-2"
-                    onClick={() => scrollBoutiques('right')}
-                    disabled={!showRightArrow}
+                  <Button 
+                    variant="outline-purple" 
+                    className="rounded-circle p-2" 
+                    onClick={() => scrollBoutiques('right')} 
+                    disabled={!showRightArrow} 
                     style={{ width: '40px', height: '40px' }}
                   >
                     <ChevronRight size={20} />
                   </Button>
-                  <Button
-                    variant="outline-purple"
-                    className="rounded-pill px-4 ms-2"
+                  <Button 
+                    variant="outline-purple" 
+                    className="rounded-pill px-4 ms-2" 
                     onClick={handleViewAllBoutiques}
                   >
                     Voir tout <ArrowRight className="ms-2" size={16} />
@@ -295,20 +275,16 @@ const Home = () => {
                 </div>
               </div>
               <div className="boutique-slider-container position-relative">
-                <div
-                  className="boutique-slider d-flex gap-3 pb-3"
-                  ref={boutiqueSliderRef}
-                  style={{
-                    overflowX: 'auto',
-                    scrollBehavior: 'smooth',
-                    scrollbarWidth: 'thin',
-                  }}
+                <div 
+                  className="boutique-slider d-flex gap-3 pb-3" 
+                  ref={boutiqueSliderRef} 
+                  style={{ overflowX: 'auto', scrollBehavior: 'smooth', scrollbarWidth: 'thin' }}
                 >
                   {homeBoutiques.map((boutique) => (
-                    <div
-                      key={boutique._id}
-                      className="boutique-slide"
-                      style={{ minWidth: '280px', maxWidth: '280px' }}
+                    <div 
+                      key={boutique._id} 
+                      className="boutique-slide" 
+                      style={{ minWidth: '280px', maxWidth: '280px' }} 
                       onClick={() => handleBoutiqueClick(boutique._id)}
                     >
                       <BoutiquePostCard boutique={boutique} />
@@ -323,58 +299,43 @@ const Home = () => {
           <InfiniteScroll
             dataLength={filteredScrollCategories.length}
             next={fetchMoreData}
-            hasMore={
-              hasMoreCategories &&
-              dataLoaded &&
-              filteredScrollCategories.length > 0
-            }
+            hasMore={hasMoreCategories && dataLoaded}
             loader={
               <div className="text-center py-5">
                 <Spinner animation="border" variant="primary" />
-                <p className="mt-3 text-muted">
-                  Chargement de plus de catégories...
-                </p>
+                <p className="mt-3 text-muted">Chargement de plus de catégories...</p>
               </div>
             }
             endMessage={
               <div className="text-center py-5">
                 <i className="fas fa-flag-checkered fa-2x text-success mb-3"></i>
                 <h4 className="h5 mb-2">Vous êtes arrivé à la fin !</h4>
-                <p className="text-muted">
-                  Vous avez exploré toutes nos catégories
-                </p>
+                <p className="text-muted">Vous avez exploré toutes nos catégories</p>
               </div>
             }
             scrollThreshold={0.9}
           >
             {filteredScrollCategories.map((category) => {
               const normalPosts = filterNormalPosts(category.posts);
-
+              
               return (
                 <section key={category._id} className="mb-5">
                   <div className="d-flex justify-content-between align-items-center mb-4">
                     <div>
                       <div className="d-flex align-items-center gap-3 mb-2">
                         <div className="category-icon bg-primary bg-opacity-10 rounded-3 p-3">
-                          <i
-                            className="fas fa-tag text-primary"
-                            style={{ fontSize: '1.5rem' }}
-                          ></i>
+                          <i className="fas fa-tag text-primary" style={{ fontSize: '1.5rem' }}></i>
                         </div>
                         <div>
                           <h3 className="h4 fw-bold mb-0">{category.name}</h3>
-                          <p className="text-muted mb-0">
-                            {normalPosts.length} produits
-                          </p>
+                          <p className="text-muted mb-0">{normalPosts.length} produits</p>
                         </div>
                       </div>
                     </div>
-                    <Button
-                      variant="outline-primary"
-                      className="rounded-pill px-4"
-                      onClick={() =>
-                        handleViewMore(category.slug, category.name)
-                      }
+                    <Button 
+                      variant="outline-primary" 
+                      className="rounded-pill px-4" 
+                      onClick={() => handleViewMore(category.slug, category.name)}
                     >
                       Voir tout <ArrowRight className="ms-2" size={16} />
                     </Button>
@@ -383,13 +344,7 @@ const Home = () => {
                   {normalPosts.length > 0 ? (
                     <Row>
                       {normalPosts.slice(0, 6).map((post) => (
-                        <Col
-                          key={post._id}
-                          xs={6}
-                          md={4}
-                          lg={2}
-                          className="mb-2"
-                        >
+                        <Col key={post._id} xs={6} md={4} lg={2} className="mb-2">
                           <PostCard post={post} />
                         </Col>
                       ))}
@@ -397,8 +352,7 @@ const Home = () => {
                   ) : (
                     <Alert variant="info" className="text-center">
                       <i className="fas fa-info-circle me-2"></i>
-                      Aucun produit disponible dans cette catégorie pour le
-                      moment
+                      Aucun produit disponible dans cette catégorie pour le moment
                     </Alert>
                   )}
                 </section>
@@ -409,24 +363,12 @@ const Home = () => {
       </main>
 
       <style jsx="true">{`
-        .bg-purple {
-          background-color: #8b5cf6;
-        }
-        .text-purple {
-          color: #8b5cf6;
-        }
-        .btn-outline-purple {
-          color: #8b5cf6;
-          border-color: #8b5cf6;
-        }
-        .btn-outline-purple:hover {
-          color: #fff;
-          background-color: #8b5cf6;
-          border-color: #8b5cf6;
-        }
-
-        .boutique-slider,
-        .video-slider {
+        .bg-purple { background-color: #8B5CF6; }
+        .text-purple { color: #8B5CF6; }
+        .btn-outline-purple { color: #8B5CF6; border-color: #8B5CF6; }
+        .btn-outline-purple:hover { color: #fff; background-color: #8B5CF6; border-color: #8B5CF6; }
+        
+        .boutique-slider, .video-slider {
           overflow-x: auto;
           overflow-y: hidden;
           white-space: nowrap;
@@ -434,50 +376,19 @@ const Home = () => {
           scrollbar-width: thin;
           padding: 5px 0;
         }
-        .boutique-slider:active,
-        .video-slider:active {
-          cursor: grabbing;
-        }
-        .boutique-slider::-webkit-scrollbar,
-        .video-slider::-webkit-scrollbar {
-          height: 6px;
-        }
-        .boutique-slider::-webkit-scrollbar-track {
-          background: #f1f1f1;
-          border-radius: 10px;
-        }
-        .video-slider::-webkit-scrollbar-track {
-          background: #f1f1f1;
-          border-radius: 10px;
-        }
-        .boutique-slider::-webkit-scrollbar-thumb {
-          background: #8b5cf6;
-          border-radius: 10px;
-        }
-        .video-slider::-webkit-scrollbar-thumb {
-          background: #dc2626;
-          border-radius: 10px;
-        }
-
-        .boutique-slide,
-        .video-slide {
-          transition: transform 0.2s;
-          cursor: pointer;
-        }
-        .boutique-slide:hover,
-        .video-slide:hover {
-          transform: translateY(-4px);
-        }
-
+        .boutique-slider:active, .video-slider:active { cursor: grabbing; }
+        .boutique-slider::-webkit-scrollbar, .video-slider::-webkit-scrollbar { height: 6px; }
+        .boutique-slider::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        .video-slider::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        .boutique-slider::-webkit-scrollbar-thumb { background: #8B5CF6; border-radius: 10px; }
+        .video-slider::-webkit-scrollbar-thumb { background: #DC2626; border-radius: 10px; }
+        
+        .boutique-slide, .video-slide { transition: transform 0.2s; cursor: pointer; }
+        .boutique-slide:hover, .video-slide:hover { transform: translateY(-4px); }
+        
         @media (max-width: 768px) {
-          .boutique-slide {
-            min-width: 240px !important;
-            max-width: 240px !important;
-          }
-          .video-slide {
-            min-width: 260px !important;
-            max-width: 260px !important;
-          }
+          .boutique-slide { min-width: 240px !important; max-width: 240px !important; }
+          .video-slide { min-width: 260px !important; max-width: 260px !important; }
         }
       `}</style>
     </div>

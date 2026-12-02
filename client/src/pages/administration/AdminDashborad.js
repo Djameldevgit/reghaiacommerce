@@ -2,31 +2,20 @@
 import React, { useState, useEffect, Suspense, lazy, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import {
-  Container,
-  Tabs,
-  Tab,
-  Spinner,
-  Button,
-  Row,
-  Col,
-  Badge,
-  Nav
-} from 'react-bootstrap';
-import { 
-  FilterLeft, 
-  ArrowRepeat, 
-  People, 
-  BarChart, 
-  FileText, 
-  Shop, 
-  Flag, 
-  Lock, 
-  Shield
+  FilterLeft,
+  ArrowRepeat,
+  People,
+  BarChart,
+  FileText,
+  Shop,
+  Flag,
+  Lock,
+  Shield,
 } from 'react-bootstrap-icons';
-import styles from './AdminDashboard.css';
+
 import FilterDrawer from '../../components/adminitration/common/FilterDrawer';
 
-// Lazy load de componentes de tabs - SOLO se cargan cuando se necesitan
+// Lazy load de sub-componentes
 const UsersTab = lazy(() => import('../../components/adminitration/users/UsersTab'));
 const UsersActionTab = lazy(() => import('../../components/adminitration/usersaction/UsersActionTab'));
 const PostsTab = lazy(() => import('../../components/adminitration/posts/PostsTab'));
@@ -35,11 +24,11 @@ const ReportsTab = lazy(() => import('../../components/adminitration/reports/Rep
 const BlocksTab = lazy(() => import('../../components/adminitration/blocks/BlocksTab'));
 const RolesTab = lazy(() => import('../../components/adminitration/roles/RolesTab'));
 
-// Componente de carga
+// Loader
 const TabLoader = () => (
   <div className="text-center py-5">
-    <Spinner animation="border" variant="primary" />
-    <p className="mt-3 text-muted">Cargando...</p>
+    <span className="spinner-border text-primary" role="status" aria-hidden="true" />
+    <p className="mt-3 text-muted">Chargement...</p>
   </div>
 );
 
@@ -56,22 +45,18 @@ const AdminDashboard = () => {
     posts: 0,
     boutiques: 0,
     reports: 0,
-    blocked: 0
+    blocked: 0,
   });
 
   const isInitialMount = useRef(true);
 
-  // Detectar pantalla móvil
+  // Detectar móvil
   useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Configuración de los tabs - TEXTO EN ESPAÑOL
   const tabsConfig = [
     { key: 'users', label: 'Usuarios', icon: <People size={18} />, count: stats.users },
     { key: 'usersAction', label: 'Estadísticas', icon: <BarChart size={18} />, count: stats.usersAction },
@@ -79,50 +64,38 @@ const AdminDashboard = () => {
     { key: 'boutiques', label: 'Tiendas', icon: <Shop size={18} />, count: stats.boutiques },
     { key: 'reports', label: 'Reportes', icon: <Flag size={18} />, count: stats.reports },
     { key: 'blocks', label: 'Bloqueos', icon: <Lock size={18} />, count: stats.blocked },
-    { key: 'roles', label: 'Roles', icon: <Shield size={18} />, count: null }
+    { key: 'roles', label: 'Roles', icon: <Shield size={18} />, count: null },
   ];
 
-  // Cargar estadísticas iniciales - SOLO UNA VEZ
+  // Stats iniciales
   useEffect(() => {
     if (auth?.token && isInitialMount.current) {
       isInitialMount.current = false;
-      fetchStats();
+      // fetchStats(); — cuando lo tengas listo
     }
   }, [auth?.token]);
 
-  const fetchStats = async () => {
-    try {
-      // Aquí llamas a tu API para obtener estadísticas
-      // const res = await getDataAPI('admin/stats', auth.token);
-      // setStats(res.data);
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    }
-  };
-
   const handleTabChange = (key) => {
     setActiveTab(key);
-    // Resetear filtros al cambiar de tab
     setFilters({});
   };
 
   const handleApplyFilters = (newFilters) => {
     setFilters(newFilters);
     setShowDrawer(false);
-    setRefreshKey(prev => prev + 1);
+    setRefreshKey((prev) => prev + 1);
   };
 
   const handleResetFilters = () => {
     setFilters({});
-    setRefreshKey(prev => prev + 1);
+    setRefreshKey((prev) => prev + 1);
   };
 
-  // Función para renderizar el componente activo
   const renderActiveComponent = () => {
     const props = {
       key: `${activeTab}-${refreshKey}`,
       filters: filters,
-      token: auth?.token
+      token: auth?.token,
     };
 
     switch (activeTab) {
@@ -145,113 +118,112 @@ const AdminDashboard = () => {
     }
   };
 
-  // Renderizado para móvil
+  // ============================================================
+  // TABS MÓVIL (nav-pills horizontal scrollable)
+  // ============================================================
   const renderMobileTabs = () => (
-    <div className={styles.mobileTabsContainer}>
-      <Nav variant="pills" className={styles.mobileNav}>
-        {tabsConfig.map(tab => (
-          <Nav.Item key={tab.key}>
-            <Nav.Link
-              active={activeTab === tab.key}
+    <div className="mb-3 d-md-none">
+      <ul
+        className="nav nav-pills flex-nowrap overflow-auto pb-2"
+        style={{ scrollbarWidth: 'thin', gap: '0.5rem' }}
+      >
+        {tabsConfig.map((tab) => (
+          <li key={tab.key} className="nav-item flex-shrink-0">
+            <button
+              type="button"
+              className={`nav-link d-flex align-items-center gap-2 px-3 py-2 ${
+                activeTab === tab.key ? 'active' : 'text-dark bg-light'
+              }`}
               onClick={() => handleTabChange(tab.key)}
-              className={styles.mobileNavLink}
             >
-              <div className={styles.mobileTabContent}>
-                {tab.icon}
-                <span className={styles.mobileTabLabel}>{tab.label}</span>
-                {tab.count !== null && tab.count > 0 && (
-                  <Badge bg="secondary" className={styles.mobileBadge}>
-                    {tab.count}
-                  </Badge>
-                )}
-              </div>
-            </Nav.Link>
-          </Nav.Item>
+              {tab.icon}
+              <span className="small fw-semibold">{tab.label}</span>
+              {tab.count !== null && tab.count > 0 && (
+                <span className="badge bg-secondary rounded-pill">{tab.count}</span>
+              )}
+            </button>
+          </li>
         ))}
-      </Nav>
+      </ul>
     </div>
   );
 
-  // Renderizado para desktop
+  // ============================================================
+  // TABS DESKTOP (nav-tabs)
+  // ============================================================
   const renderDesktopTabs = () => (
-    <Tabs
-      activeKey={activeTab}
-      onSelect={handleTabChange}
-      className={`mb-4 ${styles.tabs}`}
-      fill
-    >
-      {tabsConfig.map(tab => (
-        <Tab
-          key={tab.key}
-          eventKey={tab.key}
-          title={
-            <span className={styles.tabTitle}>
-              <span className="me-2">{tab.icon}</span>
-              {tab.label}
-              {tab.count !== null && tab.count > 0 && (
-                <Badge bg="secondary" className="ms-2">
-                  {tab.count}
-                </Badge>
-              )}
-            </span>
-          }
-        />
+    <ul className="nav nav-tabs mb-4 d-none d-md-flex">
+      {tabsConfig.map((tab) => (
+        <li key={tab.key} className="nav-item flex-fill">
+          <button
+            type="button"
+            className={`nav-link w-100 text-center ${
+              activeTab === tab.key ? 'active fw-semibold' : 'text-dark'
+            }`}
+            onClick={() => handleTabChange(tab.key)}
+          >
+            <span className="me-2">{tab.icon}</span>
+            {tab.label}
+            {tab.count !== null && tab.count > 0 && (
+              <span className="badge bg-secondary ms-2">{tab.count}</span>
+            )}
+          </button>
+        </li>
       ))}
-    </Tabs>
+    </ul>
   );
 
   return (
-    <Container fluid className={styles.dashboardContainer}>
-      {/* Header */}
-      <div className={styles.header}>
-        <Row className="align-items-center">
-          <Col>
-            <h1 className={styles.title}>
+    <div className="container-fluid py-4">
+      {/* HEADER */}
+      <div className="mb-4">
+        <div className="row align-items-center g-3">
+          <div className="col-12 col-md">
+            <h1 className="h3 fw-bold mb-1">
               Panel de Administración
-              <Badge bg="info" className="ms-3">
-                Admin
-              </Badge>
+              <span className="badge bg-info text-dark ms-3 align-middle">Admin</span>
             </h1>
-            <p className={styles.subtitle}>
+            <p className="text-muted mb-0 small">
               Gestiona usuarios, publicaciones, tiendas y más
             </p>
-          </Col>
-          <Col xs="auto">
-            <Button
-              variant={showDrawer ? 'primary' : 'outline-primary'}
+          </div>
+          <div className="col-12 col-md-auto d-flex gap-2 justify-content-md-end">
+            <button
+              type="button"
+              className={`btn ${
+                showDrawer ? 'btn-primary' : 'btn-outline-primary'
+              } ${isMobile ? 'btn-sm' : ''}`}
               onClick={() => setShowDrawer(true)}
-              className="me-2"
-              size={isMobile ? 'sm' : 'md'}
             >
               <FilterLeft className="me-2" />
               {!isMobile && 'Filtros'}
               {Object.keys(filters).length > 0 && (
-                <Badge bg="danger" className="ms-2">
+                <span className="badge bg-danger ms-2">
                   {Object.keys(filters).length}
-                </Badge>
+                </span>
               )}
-            </Button>
-            <Button
-              variant="outline-secondary"
+            </button>
+            <button
+              type="button"
+              className={`btn btn-outline-secondary ${isMobile ? 'btn-sm' : ''}`}
               onClick={handleResetFilters}
               title="Resetear filtros"
-              size={isMobile ? 'sm' : 'md'}
             >
               <ArrowRepeat />
-            </Button>
-          </Col>
-        </Row>
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Tabs */}
+      {/* TABS */}
       {isMobile ? renderMobileTabs() : renderDesktopTabs()}
 
-      {/* Contenido del tab activo - SOLO UN componente se renderiza */}
+      {/* CONTENIDO DEL TAB */}
       <Suspense fallback={<TabLoader />}>
         {renderActiveComponent()}
       </Suspense>
 
-      {/* Drawer de filtros */}
+      {/* DRAWER DE FILTROS */}
       <FilterDrawer
         show={showDrawer}
         onHide={() => setShowDrawer(false)}
@@ -259,7 +231,7 @@ const AdminDashboard = () => {
         currentFilters={filters}
         entityType={activeTab}
       />
-    </Container>
+    </div>
   );
 };
 

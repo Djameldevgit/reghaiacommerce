@@ -41,35 +41,37 @@ const boutiqueAproveReducer = (state = initialState, action) => {
         loading: false
       };
     
-    // ============ APROBAR BOUTIQUE ============
-    case BOUTIQUE_APPROVE_TYPES.APPROVE_BOUTIQUE:
-      return {
-        ...state,
-        boutiques: state.boutiques.filter(b => b._id !== action.payload),
-        total: Math.max(0, state.total - 1)
-      };
-    
-    // ============ RECHAZAR BOUTIQUE ============
-    case BOUTIQUE_APPROVE_TYPES.REJECT_BOUTIQUE:
-      return {
-        ...state,
-        boutiques: state.boutiques.filter(b => b._id !== action.payload),
-        total: Math.max(0, state.total - 1)
-      };
-    
-    // ============ ACTIVAR BOUTIQUE DE PAGO ============
-    case BOUTIQUE_APPROVE_TYPES.ACTIVATE_PAID_BOUTIQUE:
-      return {
-        ...state,
-        // No eliminamos la boutique, solo actualizamos su estado
-        boutiques: state.boutiques.map(b => 
-          b._id === action.payload 
-            ? { ...b, isActive: true, pendiente: false }
-            : b
-        ),
-        loading: false
-      };
-    
+   // ============ APROBAR BOUTIQUE ============
+case BOUTIQUE_APPROVE_TYPES.APPROVE_BOUTIQUE:
+  return {
+    ...state,
+    boutiques: state.boutiques.filter(
+      (b) => String(b._id) !== String(action.payload)   // ✅ FIX
+    ),
+    total: Math.max(0, state.total - 1),
+  };
+
+// ============ RECHAZAR BOUTIQUE ============
+case BOUTIQUE_APPROVE_TYPES.REJECT_BOUTIQUE:
+  return {
+    ...state,
+    boutiques: state.boutiques.filter(
+      (b) => String(b._id) !== String(action.payload)   // ✅ FIX
+    ),
+    total: Math.max(0, state.total - 1),
+  };
+
+// ============ ACTIVAR BOUTIQUE DE PAGO ============
+case BOUTIQUE_APPROVE_TYPES.ACTIVATE_PAID_BOUTIQUE:
+  return {
+    ...state,
+    boutiques: state.boutiques.map((b) =>
+      String(b._id) === String(action.payload)          // ✅ FIX
+        ? { ...b, isActive: true, pendiente: false }
+        : b
+    ),
+    loading: false,
+  };
     // ============ PRODUCTOS PENDIENTES ============
     case BOUTIQUE_APPROVE_TYPES.GET_PRODUCTS_PENDIENTES:
       return {

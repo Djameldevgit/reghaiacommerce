@@ -1,7 +1,7 @@
 import { GLOBALTYPES } from './globalTypes';
 import axios from 'axios';
 import { postDataAPI, getDataAPI, patchDataAPI, deleteDataAPI } from '../../utils/fetchData';
-import { imageUpload } from '../../utils/imageUpload';
+import { imageUpload2 } from '../../utils/imageUpload2';
 import { createNotify } from './notifyAction'; // ✅ Importar createNotify
 
 export const BOUTIQUE_TYPES = {
@@ -68,7 +68,7 @@ export const createBoutique = ({
     
     if (newImages.length > 0) {
       console.log(`📤 Subiendo ${newImages.length} imagen(es) a Cloudinary...`);
-      const uploaded = await imageUpload(newImages);
+      const uploaded = await imageUpload2(newImages);
       finalImages = [...existingImages, ...uploaded];
     } else {
       finalImages = existingImages;
@@ -147,7 +147,7 @@ export const updateBoutique = ({
       
       if (newImages.length > 0) {
         console.log(`📤 Subiendo ${newImages.length} imagen(es) nuevas a Cloudinary...`);
-        const uploaded = await imageUpload(newImages);
+        const uploaded = await imageUpload2(newImages);
         finalImages = [...existingImages, ...uploaded];
       } else {
         finalImages = existingImages;
@@ -677,7 +677,7 @@ export const updateBoutiqueHeaderImages = ({ boutiqueId, images, auth, socket })
 
     let headerImages = [];
 
-    const uploadedImages = await imageUpload(images);
+    const uploadedImages = await imageUpload2(images);
     console.log('✅ Imágenes subidas desde Cloudinary:', uploadedImages);
     
     if (uploadedImages.length === 0) {

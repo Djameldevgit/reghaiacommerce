@@ -192,65 +192,77 @@ export const getBoutiquesPendientes = (token, page = 1, limit = 10) => async (di
 // ============================================
 // APROBAR BOUTIQUE CON NOTIFICACIÓN
 // ============================================
+ 
+
+ 
+ // ============================================
+// APROBAR BOUTIQUE CON NOTIFICACIÓN
+// ============================================
 export const aprobarBoutique = (boutiqueId, token, auth, socket, boutiqueData) => async (dispatch) => {
   try {
-    const res = await patchDataAPI(`admin/boutiques/aprobar/${boutiqueId}`, {}, token);
+    // ✅ FIX: normalizar ID a string SIEMPRE
+    const normalizedId = String(boutiqueId);
 
+    const res = await patchDataAPI(`admin/boutiques/aprobar/${normalizedId}`, {}, token);
+
+    // ✅ Reducer primero
     dispatch({
       type: BOUTIQUE_APPROVE_TYPES.APPROVE_BOUTIQUE,
-      payload: boutiqueId
+      payload: normalizedId,
     });
 
-    // ✅ Enviar notificación al dueño de la boutique
+    // ✅ Notificación (con protección)
     const boutique = res.data.boutique || boutiqueData;
-    if (boutique && boutique.user?._id) {
+    if (auth?.user?._id && boutique?.user?._id && socket) {
       const msg = {
         id: auth.user._id,
-        text: boutique.plan === 'gratuit' 
-          ? '✅ Votre boutique a été approuvée et est maintenant visible'
-          : '✅ Votre boutique a été approuvée. En attente de paiement pour activation',
+        text:
+          boutique.plan === 'gratuit'
+            ? '✅ Votre boutique a été approuvée et est maintenant visible'
+            : '✅ Votre boutique a été approuvée. En attente de paiement pour activation',
         recipients: [boutique.user._id],
         url: `/boutique/${boutique._id}`,
         content: boutique.nom_boutique,
         image: boutique.images?.[0]?.url,
-        type: 'boutique'
+        type: 'boutique',
       };
-      
-      dispatch(createNotify({ msg, auth, socket }));
+      dispatch(createNotify({ msg, auth, socket })).catch((e) =>
+        console.warn('⚠️ Notif aprobarBoutique falló:', e.message)
+      );
     }
 
     dispatch({
       type: GLOBALTYPES.ALERT,
-      payload: { success: res.data.message || 'Boutique approuvée avec succès' }
+      payload: { success: res.data.message || 'Boutique approuvée avec succès' },
     });
 
     return { success: true, data: res.data };
-
   } catch (err) {
     console.error('❌ Error en aprobarBoutique:', err);
     dispatch({
       type: GLOBALTYPES.ALERT,
-      payload: { error: err.response?.data?.message || err.message }
+      payload: { error: err.response?.data?.message || err.message },
     });
     return { success: false, error: err.message };
   }
 };
 
 // ============================================
-// ACTIVAR BOUTIQUE DE PAGO CON NOTIFICACIÓN
+// ACTIVAR BOUTIQUE DE PAGO
 // ============================================
 export const activatePaidBoutique = (boutiqueId, token, auth, socket, boutiqueData) => async (dispatch) => {
   try {
-    const res = await patchDataAPI(`admin/boutiques/activar-pago/${boutiqueId}`, {}, token);
+    const normalizedId = String(boutiqueId);
+
+    const res = await patchDataAPI(`admin/boutiques/activar-pago/${normalizedId}`, {}, token);
 
     dispatch({
       type: BOUTIQUE_APPROVE_TYPES.ACTIVATE_PAID_BOUTIQUE,
-      payload: boutiqueId
+      payload: normalizedId,
     });
 
-    // ✅ Enviar notificación al dueño de la boutique
     const boutique = res.data.boutique || boutiqueData;
-    if (boutique && boutique.user?._id) {
+    if (auth?.user?._id && boutique?.user?._id && socket) {
       const msg = {
         id: auth.user._id,
         text: '🎉 Paiement confirmé ! Votre boutique est maintenant active',
@@ -258,44 +270,45 @@ export const activatePaidBoutique = (boutiqueId, token, auth, socket, boutiqueDa
         url: `/boutique/${boutique._id}`,
         content: boutique.nom_boutique,
         image: boutique.images?.[0]?.url,
-        type: 'boutique'
+        type: 'boutique',
       };
-      
-      dispatch(createNotify({ msg, auth, socket }));
+      dispatch(createNotify({ msg, auth, socket })).catch((e) =>
+        console.warn('⚠️ Notif activatePaidBoutique falló:', e.message)
+      );
     }
 
     dispatch({
       type: GLOBALTYPES.ALERT,
-      payload: { success: res.data.message || 'Boutique activée avec succès après paiement' }
+      payload: { success: res.data.message || 'Boutique activée avec succès après paiement' },
     });
 
     return { success: true, data: res.data };
-
   } catch (err) {
     console.error('❌ Error en activatePaidBoutique:', err);
     dispatch({
       type: GLOBALTYPES.ALERT,
-      payload: { error: err.response?.data?.message || err.message }
+      payload: { error: err.response?.data?.message || err.message },
     });
     return { success: false, error: err.message };
   }
 };
 
 // ============================================
-// RECHAZAR BOUTIQUE CON NOTIFICACIÓN
+// RECHAZAR BOUTIQUE
 // ============================================
 export const rechazarBoutique = (boutiqueId, token, auth, socket, boutiqueData) => async (dispatch) => {
   try {
-    const res = await deleteDataAPI(`admin/boutiques/rechazar/${boutiqueId}`, token);
+    const normalizedId = String(boutiqueId);
+
+    const res = await deleteDataAPI(`admin/boutiques/rechazar/${normalizedId}`, token);
 
     dispatch({
       type: BOUTIQUE_APPROVE_TYPES.REJECT_BOUTIQUE,
-      payload: boutiqueId
+      payload: normalizedId,
     });
 
-    // ✅ Enviar notificación al dueño de la boutique
     const boutique = res.data.boutique || boutiqueData;
-    if (boutique && boutique.user?._id) {
+    if (auth?.user?._id && boutique?.user?._id && socket) {
       const msg = {
         id: auth.user._id,
         text: '❌ Votre boutique a été rejetée par l\'administrateur',
@@ -303,24 +316,24 @@ export const rechazarBoutique = (boutiqueId, token, auth, socket, boutiqueData) 
         url: `/`,
         content: boutique.nom_boutique,
         image: boutique.images?.[0]?.url,
-        type: 'boutique'
+        type: 'boutique',
       };
-      
-      dispatch(createNotify({ msg, auth, socket }));
+      dispatch(createNotify({ msg, auth, socket })).catch((e) =>
+        console.warn('⚠️ Notif rechazarBoutique falló:', e.message)
+      );
     }
 
     dispatch({
       type: GLOBALTYPES.ALERT,
-      payload: { success: res.data.message || 'Boutique rejetée avec succès' }
+      payload: { success: res.data.message || 'Boutique rejetée avec succès' },
     });
 
     return { success: true, data: res.data };
-
   } catch (err) {
     console.error('❌ Error en rechazarBoutique:', err);
     dispatch({
       type: GLOBALTYPES.ALERT,
-      payload: { error: err.response?.data?.message || err.message }
+      payload: { error: err.response?.data?.message || err.message },
     });
     return { success: false, error: err.message };
   }

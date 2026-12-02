@@ -22,10 +22,9 @@ const BoutiqueDetailPage = () => {
 
   useEffect(() => {
     if (id) {
-      dispatch(getBoutique(id));
+      dispatch(getBoutique(id, auth));
     }
-  }, [id, dispatch]);
-
+  }, [id, dispatch, auth.token]);
   useEffect(() => {
     if (currentBoutique?.images?.length > 0) {
       setActiveImage(0);

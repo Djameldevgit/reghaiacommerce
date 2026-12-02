@@ -2,7 +2,7 @@
 const router = require('express').Router();
 const boutiqueCtrl = require('../controllers/boutiqueCtrl');
 const auth = require('../middleware/auth');
-
+const authOptional = require('../middleware/authOptional');
 // ============================================
 // 1️⃣ RUTAS ESTÁTICAS (sin parámetros)
 // ============================================
@@ -60,6 +60,6 @@ router.patch('/boutique/:boutiqueId/view', boutiqueCtrl.addView);
 // ============================================
 // 8️⃣ RUTAS PÚBLICAS CON PARÁMETROS (al final)
 // ============================================
-router.get('/boutique/:id', boutiqueCtrl.getBoutique);
-
+ 
+router.get('/boutique/:id', authOptional, boutiqueCtrl.getBoutique);
 module.exports = router;

@@ -43,7 +43,7 @@ import CreateImageWizard from './pages/video/CreateImageWizard';
 import EditImageWizard from './pages/video/EditImageWizar';
 import Conversation from './pages/message/[id]';
 import Message from './pages/message/index';
-
+ 
 
 // ============================================
 // ✅ SONIDO Y VIBRACIÓN - AUTOMÁTICO (sin esperar click)
@@ -294,6 +294,7 @@ function App() {
           <Route exact path="/users/dashboard" component={DashboardPage} />
           <Route exact path="/profile/:id" component={profile} />
           <Route exact path="/users/roles" component={roles} />
+         
           <Route exact path="/:slug/:page?" component={CategoryPage} />
           <Route exact path="/:slug/:subSlug/:page?" component={CategoryPage} />
           <Route exact path="/:slug/:subSlug/:articleSlug/:page?" component={CategoryPage} />

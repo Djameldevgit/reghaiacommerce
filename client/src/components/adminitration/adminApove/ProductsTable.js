@@ -1,22 +1,36 @@
 // 📂 components/admin/ProductsTable.js
+// ✅ Bootstrap 5 puro (sin react-bootstrap)
+// ✅ Acciones desde boutiqueProductAproveAction
+// ✅ Estado desde productAprove reducer
+
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Table, Button, Badge, Card, Pagination, Image, Alert, Spinner } from 'react-bootstrap';
-import { FaCheck, FaTrash, FaEye, FaBox, FaStore, FaMoneyBillWave } from 'react-icons/fa';
-import { Link } from 'react-router-dom';
-import { getProductsPendientes, aprobarProducto, rechazarProducto } from '../../../redux/actions/boutiqueAproveAction';
+import {
+  FaCheck,
+  FaTrash,
+  FaEye,
+  FaBox,
+  FaStore,
+  FaMoneyBillWave,
+  FaTimes,
+} from 'react-icons/fa';
+import {
+  getPendingProducts,
+  aprobarProduct,
+  rechazarProduct,
+} from '../../../redux/actions/boutiqueProductAproveAction';
 
 const ProductsTable = ({ selectedCategory, onLoadingChange, onPaginationUpdate }) => {
   const dispatch = useDispatch();
-  const { auth, socket } = useSelector(state => state); // ✅ Obtener socket del estado global
-  const { 
-    products = [], 
-    loading = false, 
-    totalProducts = 0, 
-    pageProducts = 1, 
-    totalPagesProducts = 1 
-  } = useSelector(state => state.boutiqueAprove || {});
-  
+
+  // ✅ Estado global
+  const { auth, socket } = useSelector((state) => state);
+  const {
+    pendingProducts = [],
+    loading = false,
+  } = useSelector((state) => state.productAprove || {});
+
+  // ✅ Estado local
   const [selectedItems, setSelectedItems] = useState([]);
   const [selectAll, setSelectAll] = useState(false);
   const [message, setMessage] = useState({ show: false, text: '', type: '' });
@@ -28,60 +42,75 @@ const ProductsTable = ({ selectedCategory, onLoadingChange, onPaginationUpdate }
   const onLoadingChangeRef = useRef(onLoadingChange);
   const onPaginationUpdateRef = useRef(onPaginationUpdate);
 
-  // ✅ Actualizar refs cuando cambian
   useEffect(() => {
     onLoadingChangeRef.current = onLoadingChange;
     onPaginationUpdateRef.current = onPaginationUpdate;
   }, [onLoadingChange, onPaginationUpdate]);
 
-  // ✅ Notificar loading sin causar bucles
   useEffect(() => {
     if (onLoadingChangeRef.current) {
       onLoadingChangeRef.current(loading);
     }
   }, [loading]);
 
-  // ✅ Notificar paginación sin causar bucles
+  // ✅ Filtro por categoría (client-side)
+  const filteredProducts = React.useMemo(() => {
+    if (!selectedCategory?.slug || selectedCategory.slug === 'products') {
+      return pendingProducts;
+    }
+    return pendingProducts.filter(
+      (p) => p.categorie === selectedCategory.slug
+    );
+  }, [pendingProducts, selectedCategory]);
+
+  // ✅ Paginación client-side
+  const totalProducts = filteredProducts.length;
+  const totalPagesProducts = Math.max(1, Math.ceil(totalProducts / limit));
+  const pageProducts = currentPage;
+  const products = React.useMemo(() => {
+    const start = (currentPage - 1) * limit;
+    return filteredProducts.slice(start, start + limit);
+  }, [filteredProducts, currentPage, limit]);
+
+  // ✅ Notificar paginación
   useEffect(() => {
-    if (onPaginationUpdateRef.current && totalProducts > 0) {
-      onPaginationUpdateRef.current({ total: totalProducts, page: pageProducts, totalPages: totalPagesProducts });
+    if (onPaginationUpdateRef.current && totalProducts >= 0) {
+      onPaginationUpdateRef.current({
+        total: totalProducts,
+        page: pageProducts,
+        totalPages: totalPagesProducts,
+      });
     }
   }, [totalProducts, pageProducts, totalPagesProducts]);
 
-  // ✅ Construir filtros basados en selectedCategory
-  const buildFilters = useCallback(() => {
-    const filters = {};
-    if (selectedCategory?.slug && selectedCategory.slug !== 'products') {
-      filters.categorie = selectedCategory.slug;
-    }
-    return filters;
-  }, [selectedCategory]);
-
-  // ✅ Cargar productos solo cuando cambia currentPage
-  const loadProducts = useCallback((pageNum) => {
+  // ✅ Carga inicial
+  const loadProducts = useCallback(() => {
     if (auth?.token) {
-      const filters = buildFilters();
-      dispatch(getProductsPendientes(auth.token, pageNum, limit, filters));
+      dispatch(getPendingProducts(auth));
     }
-  }, [dispatch, auth?.token, limit, buildFilters]);
+  }, [dispatch, auth]);
 
-  // ✅ Efecto de carga inicial y cambio de página
   useEffect(() => {
-    if (!hasLoadedRef.current || currentPage !== pageProducts) {
-      loadProducts(currentPage);
+    if (!hasLoadedRef.current && auth?.token) {
+      loadProducts();
       hasLoadedRef.current = true;
     }
-  }, [currentPage, loadProducts, pageProducts]);
+  }, [loadProducts, auth?.token]);
 
   // ✅ Reset selección cuando cambian los productos
   useEffect(() => {
     setSelectedItems([]);
     setSelectAll(false);
-  }, [products.length]);
+  }, [pendingProducts.length]);
+
+  // ✅ Reset página al cambiar de categoría
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategory]);
 
   const handleSelectItem = (id) => {
-    setSelectedItems(prev =>
-      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    setSelectedItems((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
     );
   };
 
@@ -89,7 +118,7 @@ const ProductsTable = ({ selectedCategory, onLoadingChange, onPaginationUpdate }
     if (selectAll) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(products.map(p => p._id));
+      setSelectedItems(products.map((p) => p._id));
     }
     setSelectAll(!selectAll);
   };
@@ -99,30 +128,58 @@ const ProductsTable = ({ selectedCategory, onLoadingChange, onPaginationUpdate }
     setTimeout(() => setMessage({ show: false, text: '', type: '' }), 3000);
   };
 
-  // ✅ APROBAR - con auth y socket desde el estado
+  // ✅ APROBAR
   const handleApprove = async (product) => {
     if (!window.confirm(`Approuver le produit "${product.title}" ?`)) return;
 
-    const result = await dispatch(aprobarProducto(product._id, auth.token, auth, socket));
-    if (result?.success) {
+    try {
+      await dispatch(aprobarProduct({ productId: product._id, auth, socket }));
       showMessage('Produit approuvé avec succès', 'success');
-      loadProducts(currentPage);
-    } else {
-      showMessage(result?.error || 'Erreur lors de l\'approbation', 'danger');
+    } catch (err) {
+      showMessage(err?.message || "Erreur lors de l'approbation", 'danger');
     }
   };
 
-  // ✅ RECHAZAR - con auth y socket desde el estado
-  const handleDelete = async (product) => {
-    if (!window.confirm(`Supprimer définitivement le produit "${product.title}" ? Cette action est irréversible.`)) return;
+  // ✅ RECHAZAR
+  const handleReject = async (product) => {
+    const reason = window.prompt(
+      `Raison du rejet de "${product.title}" (optionnel) :`,
+      ''
+    );
+    if (reason === null) return; // cancelado
 
-    const result = await dispatch(rechazarProducto(product._id, auth.token, auth, socket));
-    if (result?.success) {
-      showMessage('Produit supprimé', 'warning');
-      loadProducts(currentPage);
-    } else {
-      showMessage(result?.error || 'Erreur lors de la suppression', 'danger');
+    try {
+      await dispatch(
+        rechazarProduct({ productId: product._id, reason, auth, socket })
+      );
+      showMessage('Produit rejeté', 'warning');
+    } catch (err) {
+      showMessage(err?.message || 'Erreur lors du rejet', 'danger');
     }
+  };
+
+  // ✅ Aprobar selección en lote
+  const handleApproveSelected = async () => {
+    if (
+      !window.confirm(
+        `Approuver ${selectedItems.length} produit(s) sélectionné(s) ?`
+      )
+    )
+      return;
+
+    for (const id of selectedItems) {
+      const product = products.find((p) => p._id === id);
+      if (product) {
+        try {
+          await dispatch(aprobarProduct({ productId: id, auth, socket }));
+        } catch (err) {
+          console.error('Error approving', id, err);
+        }
+      }
+    }
+    showMessage(`${selectedItems.length} produit(s) approuvé(s)`, 'success');
+    setSelectedItems([]);
+    setSelectAll(false);
   };
 
   const handlePageChange = (newPage) => {
@@ -131,55 +188,84 @@ const ProductsTable = ({ selectedCategory, onLoadingChange, onPaginationUpdate }
     }
   };
 
-  // ✅ Función para formatear fecha
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
     return date.toLocaleDateString('fr-FR', {
       day: '2-digit',
       month: '2-digit',
-      year: 'numeric'
+      year: 'numeric',
     });
   };
 
-  // ✅ Función para navegar al detalle del producto
   const handleViewProduct = (productId) => {
     console.log('🖱️ Navegando a producto:', productId);
-    // history.push(`/product/${productId}`);
+    // navigate(`/product/${productId}`);
   };
 
-  if (loading && products.length === 0) {
+  // ✅ Generar rango de páginas (máx 5)
+  const getPageNumbers = () => {
+    const maxVisible = 5;
+    const pages = [];
+    let start = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+    let end = Math.min(totalPagesProducts, start + maxVisible - 1);
+    if (end - start + 1 < maxVisible) {
+      start = Math.max(1, end - maxVisible + 1);
+    }
+    for (let i = start; i <= end; i++) pages.push(i);
+    return pages;
+  };
+
+  // ✅ Loading inicial
+  if (loading && pendingProducts.length === 0) {
     return (
-      <Card className="border-0 shadow-sm text-center py-5">
-        <Spinner animation="border" variant="primary" />
-        <p className="mt-3">Chargement des produits en attente...</p>
-      </Card>
+      <div className="card border-0 shadow-sm text-center py-5">
+        <div className="card-body">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Chargement...</span>
+          </div>
+          <p className="mt-3 mb-0">Chargement des produits en attente...</p>
+        </div>
+      </div>
     );
   }
 
   return (
     <>
+      {/* ✅ Alerta */}
       {message.show && (
-        <Alert variant={message.type} dismissible onClose={() => setMessage({ show: false })}>
+        <div
+          className={`alert alert-${message.type} alert-dismissible fade show`}
+          role="alert"
+        >
           {message.text}
-        </Alert>
+          <button
+            type="button"
+            className="btn-close"
+            aria-label="Close"
+            onClick={() => setMessage({ show: false, text: '', type: '' })}
+          />
+        </div>
       )}
 
-      <Card className="border-0 shadow-sm">
-        <Card.Header className="bg-white border-0 py-3">
+      <div className="card border-0 shadow-sm">
+        {/* ✅ Header */}
+        <div className="card-header bg-white border-0 py-3">
           <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
               <h5 className="mb-0 fw-bold">
                 <FaBox className="me-2" style={{ color: '#EC4899' }} />
                 Produits en attente
-                {selectedCategory?.name && selectedCategory.name !== 'products' && (
-                  <Badge bg="info" className="ms-2">
-                    {selectedCategory.name}
-                  </Badge>
-                )}
+                {selectedCategory?.name &&
+                  selectedCategory.name !== 'products' && (
+                    <span className="badge bg-info ms-2">
+                      {selectedCategory.name}
+                    </span>
+                  )}
               </h5>
               <small className="text-muted">
-                Page {pageProducts} sur {totalPagesProducts} - Total: {totalProducts} produit(s)
+                Page {pageProducts} sur {totalPagesProducts} - Total:{' '}
+                {totalProducts} produit(s)
               </small>
             </div>
             {products.length > 0 && (
@@ -187,54 +273,61 @@ const ProductsTable = ({ selectedCategory, onLoadingChange, onPaginationUpdate }
                 <input
                   type="checkbox"
                   className="form-check-input"
+                  id="selectAll"
                   checked={selectAll}
                   onChange={handleSelectAll}
                 />
-                <label className="form-check-label small">Tout sélectionner</label>
+                <label className="form-check-label small" htmlFor="selectAll">
+                  Tout sélectionner
+                </label>
               </div>
             )}
           </div>
-        </Card.Header>
+        </div>
 
+        {/* ✅ Barra de selección */}
         {selectedItems.length > 0 && (
-          <Card.Body className="bg-light py-2">
+          <div className="card-body bg-light py-2">
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
               <span className="fw-semibold">
                 <FaCheck className="me-2 text-success" />
                 {selectedItems.length} produit(s) sélectionné(s)
               </span>
               <div className="d-flex gap-2">
-                <Button
-                  size="sm"
-                  variant="success"
-                  onClick={() => {
-                    selectedItems.forEach(id => {
-                      const product = products.find(p => p._id === id);
-                      if (product) handleApprove(product);
-                    });
-                  }}
+                <button
+                  type="button"
+                  className="btn btn-sm btn-success"
+                  onClick={handleApproveSelected}
                 >
                   <FaCheck className="me-1" /> Approuver sélection
-                </Button>
+                </button>
               </div>
             </div>
-          </Card.Body>
+          </div>
         )}
 
+        {/* ✅ Tabla / vacío */}
         {products.length === 0 ? (
-          <Card.Body className="text-center py-5">
+          <div className="card-body text-center py-5">
             <FaBox className="fs-1 text-muted mb-3 opacity-50" />
             <h5 className="text-muted">Aucun produit en attente</h5>
-            <p className="small text-muted">Tous les produits ont été vérifiés</p>
-          </Card.Body>
+            <p className="small text-muted mb-0">
+              Tous les produits ont été vérifiés
+            </p>
+          </div>
         ) : (
           <>
             <div className="table-responsive">
-              <Table hover className="mb-0 align-middle">
+              <table className="table table-hover mb-0 align-middle">
                 <thead className="table-light">
                   <tr>
                     <th style={{ width: '40px' }}>
-                      <input type="checkbox" checked={selectAll} onChange={handleSelectAll} />
+                      <input
+                        type="checkbox"
+                        className="form-check-input"
+                        checked={selectAll}
+                        onChange={handleSelectAll}
+                      />
                     </th>
                     <th style={{ width: '80px' }}>Image</th>
                     <th>Produit</th>
@@ -243,142 +336,190 @@ const ProductsTable = ({ selectedCategory, onLoadingChange, onPaginationUpdate }
                     <th>État</th>
                     <th>Catégorie</th>
                     <th>Date</th>
-                    <th style={{ width: '120px' }}>Actions</th>
+                    <th style={{ width: '150px' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map(product => (
-                    <tr key={product._id} className={selectedItems.includes(product._id) ? 'table-primary' : ''}>
+                  {products.map((product) => (
+                    <tr
+                      key={product._id}
+                      className={
+                        selectedItems.includes(product._id) ? 'table-primary' : ''
+                      }
+                    >
                       <td>
                         <input
                           type="checkbox"
+                          className="form-check-input"
                           checked={selectedItems.includes(product._id)}
                           onChange={() => handleSelectItem(product._id)}
                         />
                       </td>
                       <td>
-                        <div 
+                        <div
                           onClick={() => handleViewProduct(product._id)}
                           style={{ cursor: 'pointer' }}
                         >
                           {product.images?.[0]?.url ? (
-                            <Image
+                            <img
                               src={product.images[0].url}
+                              alt={product.title}
                               width="60"
                               height="40"
                               className="rounded"
                               style={{ objectFit: 'cover' }}
                             />
                           ) : (
-                            <div className="bg-dark rounded d-flex align-items-center justify-content-center" style={{ width: '60px', height: '40px', cursor: 'pointer' }}>
+                            <div
+                              className="bg-dark rounded d-flex align-items-center justify-content-center"
+                              style={{ width: '60px', height: '40px' }}
+                            >
                               <FaBox className="text-white opacity-50" size={20} />
                             </div>
                           )}
                         </div>
                       </td>
                       <td>
-                        <div className="fw-medium">{product.title?.substring(0, 40)}</div>
+                        <div className="fw-medium">
+                          {product.title?.substring(0, 40)}
+                        </div>
                         <small className="text-muted">{product.subCategory}</small>
-                       </td>
+                      </td>
                       <td>
                         <div className="d-flex flex-column">
                           <div className="d-flex align-items-center gap-1">
                             <FaStore className="text-muted small" />
-                            <span className="small fw-medium">{product.boutique?.nom_boutique || 'N/A'}</span>
+                            <span className="small fw-medium">
+                              {product.boutique?.nom_boutique || 'N/A'}
+                            </span>
                           </div>
-                          <small className="text-muted">{product.boutique?.user?.email}</small>
+                          <small className="text-muted">
+                            {product.boutique?.user?.email}
+                          </small>
                         </div>
-                       </td>
+                      </td>
                       <td>
                         <div className="fw-bold text-primary">
                           <FaMoneyBillWave className="me-1" size={12} />
                           {product.price?.toLocaleString()} DA
                         </div>
-                       </td>
+                      </td>
                       <td>
-                        <Badge 
-                          bg={
-                            product.etat === 'neuf' ? 'success' :
-                            product.etat === 'comme-neuf' ? 'info' :
-                            product.etat === 'bon-etat' ? 'warning' : 'secondary'
-                          } 
-                          className="rounded-pill"
+                        <span
+                          className={`badge rounded-pill bg-${
+                            product.etat === 'neuf'
+                              ? 'success'
+                              : product.etat === 'comme-neuf'
+                              ? 'info'
+                              : product.etat === 'bon-etat'
+                              ? 'warning'
+                              : 'secondary'
+                          }`}
                         >
                           {product.etat}
-                        </Badge>
-                       </td>
+                        </span>
+                      </td>
                       <td>
-                        <Badge bg="info" className="rounded-pill">
+                        <span className="badge rounded-pill bg-info">
                           {product.categorie}
-                        </Badge>
-                       </td>
+                        </span>
+                      </td>
                       <td>
                         <small className="text-muted">
                           {formatDate(product.createdAt)}
                         </small>
-                       </td>
+                      </td>
                       <td>
                         <div className="d-flex gap-1">
-                          <Button
-                            variant="outline-primary"
-                            size="sm"
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary"
                             onClick={() => handleViewProduct(product._id)}
                             title="Voir détails"
                           >
                             <FaEye />
-                          </Button>
-                          <Button
-                            variant="outline-success"
-                            size="sm"
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-success"
                             onClick={() => handleApprove(product)}
                             title="Approuver"
                           >
                             <FaCheck />
-                          </Button>
-                          <Button
-                            variant="outline-danger"
-                            size="sm"
-                            onClick={() => handleDelete(product)}
-                            title="Supprimer"
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger"
+                            onClick={() => handleReject(product)}
+                            title="Rejeter"
                           >
-                            <FaTrash />
-                          </Button>
+                            <FaTimes />
+                          </button>
                         </div>
-                       </td>
-                     </tr>
+                      </td>
+                    </tr>
                   ))}
                 </tbody>
-              </Table>
+              </table>
             </div>
 
+            {/* ✅ Paginación */}
             {totalPagesProducts > 1 && (
-              <Card.Footer className="bg-white border-0 py-3">
+              <div className="card-footer bg-white border-0 py-3">
                 <div className="d-flex justify-content-center">
-                  <Pagination>
-                    <Pagination.Prev
-                      onClick={() => handlePageChange(pageProducts - 1)}
-                      disabled={pageProducts === 1}
-                    />
-                    {[...Array(Math.min(totalPagesProducts, 5))].map((_, idx) => (
-                      <Pagination.Item
-                        key={idx + 1}
-                        active={pageProducts === idx + 1}
-                        onClick={() => handlePageChange(idx + 1)}
+                  <nav aria-label="Pagination produits">
+                    <ul className="pagination mb-0">
+                      <li
+                        className={`page-item ${
+                          pageProducts === 1 ? 'disabled' : ''
+                        }`}
                       >
-                        {idx + 1}
-                      </Pagination.Item>
-                    ))}
-                    <Pagination.Next
-                      onClick={() => handlePageChange(pageProducts + 1)}
-                      disabled={pageProducts === totalPagesProducts}
-                    />
-                  </Pagination>
+                        <button
+                          className="page-link"
+                          onClick={() => handlePageChange(pageProducts - 1)}
+                          disabled={pageProducts === 1}
+                        >
+                          &laquo;
+                        </button>
+                      </li>
+
+                      {getPageNumbers().map((p) => (
+                        <li
+                          key={p}
+                          className={`page-item ${
+                            pageProducts === p ? 'active' : ''
+                          }`}
+                        >
+                          <button
+                            className="page-link"
+                            onClick={() => handlePageChange(p)}
+                          >
+                            {p}
+                          </button>
+                        </li>
+                      ))}
+
+                      <li
+                        className={`page-item ${
+                          pageProducts === totalPagesProducts ? 'disabled' : ''
+                        }`}
+                      >
+                        <button
+                          className="page-link"
+                          onClick={() => handlePageChange(pageProducts + 1)}
+                          disabled={pageProducts === totalPagesProducts}
+                        >
+                          &raquo;
+                        </button>
+                      </li>
+                    </ul>
+                  </nav>
                 </div>
-              </Card.Footer>
+              </div>
             )}
           </>
         )}
-      </Card>
+      </div>
     </>
   );
 };

@@ -1,268 +1,336 @@
-// 📂 pages/ProductsBoutiquePage.jsx - VERSIÓN CON CARDS
-
-import React, { useEffect, useState } from 'react';
+// 📂 pages/ProductsBoutiquePage.jsx - VERSIÓN BOOTSTRAP 5 NATIVO
+import React, { useEffect, useState, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { useParams, Link } from 'react-router-dom';
-import { deleteBoutiqueProduct, getBoutiqueProducts } from '../../redux/actions/boutiqueProductAction';
+import { Link, useParams } from 'react-router-dom';
+import {
+  FaBox,
+  FaPlus,
+  FaArrowLeft,
+  FaStore,
+  FaClock,
+  FaCheckCircle,
+  FaExclamationTriangle,
+  FaHome,
+} from 'react-icons/fa';
+
+import {
+  deleteBoutiqueProduct,
+  getBoutiqueProducts,
+} from '../../redux/actions/boutiqueProductAction';
 import { getBoutique } from '../../redux/actions/boutiqueAction';
-import { FaBox, FaPlus, FaSpinner, FaArrowLeft, FaStore } from 'react-icons/fa';
 import ProductManagementCard from '../../components/boutique/ProductCard';
 
 const ProductsBoutiquePage = () => {
   const { boutiqueId } = useParams();
   const dispatch = useDispatch();
-  const { auth } = useSelector(state => state);
-  const { products: productsState, loadingProducts } = useSelector(state => state.boutiqueProduct);
-  const { currentBoutique } = useSelector(state => state.boutique);
 
-  const boutiqueProducts = productsState[boutiqueId] || {
-    products: [],
-    total: 0,
-    loading: false
-  };
+  const auth = useSelector((state) => state.auth);
+  const currentBoutique = useSelector((state) => state.boutique?.currentBoutique);
+  const loadingBoutique = useSelector((state) => state.boutique?.loading);
+  const productsState = useSelector((state) => state.boutiqueProduct?.products || {});
+  const loadingProductsGlobal = useSelector(
+    (state) => state.boutiqueProduct?.loadingProducts || false
+  );
+
+  // ✅ Memo: evita objeto nuevo en cada render
+  const boutiqueProducts = useMemo(
+    () =>
+      productsState[boutiqueId] || {
+        products: [],
+        total: 0,
+        loading: false,
+      },
+    [productsState, boutiqueId]
+  );
 
   const [refresh, setRefresh] = useState(false);
+  const [error, setError] = useState(null);
 
+  const isLoading =
+    (loadingProductsGlobal && boutiqueProducts.products.length === 0) || loadingBoutique;
+
+  // ============================================================
+  // CARGA
+  // ============================================================
   useEffect(() => {
-    if (boutiqueId && auth?.token) {
-      dispatch(getBoutique(boutiqueId, auth));
-      dispatch(getBoutiqueProducts(boutiqueId, { page: 1, limit: 50 }, auth));
-    }
+    if (!boutiqueId || !auth?.token) return;
+
+    const load = async () => {
+      try {
+        setError(null);
+        await Promise.all([
+          dispatch(getBoutique(boutiqueId, auth)),
+          dispatch(getBoutiqueProducts(boutiqueId, { page: 1, limit: 50 }, auth)),
+        ]);
+      } catch (err) {
+        console.error('❌ Error cargando productos:', err);
+        setError(
+          err.response?.data?.message ||
+            err.message ||
+            'Impossible de charger les produits'
+        );
+      }
+    };
+
+    load();
   }, [dispatch, boutiqueId, auth, refresh]);
 
+  // ============================================================
+  // DELETE
+  // ============================================================
   const handleDelete = async (productId) => {
-    await dispatch(deleteBoutiqueProduct({ boutiqueId, productId, auth }));
-    setRefresh(prev => !prev);
+    try {
+      await dispatch(deleteBoutiqueProduct({ boutiqueId, productId, auth }));
+      setRefresh((prev) => !prev);
+    } catch (err) {
+      setError(err.message || 'Erreur lors de la suppression');
+    }
   };
 
-  const themeColor = currentBoutique?.couleur_theme || '#6366F1';
+  // ============================================================
+  // STATS
+  // ============================================================
+  const stats = useMemo(() => {
+    const products = boutiqueProducts.products || [];
+    return {
+      total: products.length,
+      pending: products.filter((p) => p.pendiente === true).length,
+      active: products.filter((p) => p.isActive !== false && p.pendiente !== true).length,
+    };
+  }, [boutiqueProducts.products]);
 
-  if (loadingProducts && boutiqueProducts.products.length === 0) {
+  const themeColor = currentBoutique?.couleur_theme || '#6366F1';
+  const boutiqueName = currentBoutique?.nom_boutique || 'ma boutique';
+  const newProductUrl = `/boutique/${boutiqueId}/products/new`;
+
+  // ============================================================
+  // LOADING
+  // ============================================================
+  if (isLoading) {
     return (
-      <div style={styles.loadingContainer}>
-        <FaSpinner style={{ ...styles.spinner, fontSize: '40px', color: themeColor }} size={40} />
-        <p style={{ color: '#6b7280', marginTop: '15px' }}>Chargement des produits...</p>
+      <div className="container py-5 text-center">
+        <span
+          className="spinner-border"
+          role="status"
+          style={{ color: themeColor, width: '3rem', height: '3rem' }}
+        >
+          <span className="visually-hidden">Chargement...</span>
+        </span>
+        <p className="text-muted mt-3">Chargement des produits...</p>
       </div>
     );
   }
 
+  // ============================================================
+  // RENDER
+  // ============================================================
   return (
-    <div style={styles.container}>
-      {/* Header */}
-      <div style={styles.pageHeader}>
-        <div style={styles.headerLeft}>
-          <Link to="/mes-boutiques" style={styles.backLink}>
-            <FaArrowLeft /> Mes boutiques
-          </Link>
-          <div>
-            <h1 style={styles.headerTitle}>
-              <FaBox style={{ color: themeColor }} /> 
-              Produits de {currentBoutique?.nom_boutique || 'ma boutique'}
-            </h1>
-            {currentBoutique?.domaine_boutique && (
-              <p style={styles.boutiqueInfo}>
-                <FaStore size={12} /> {currentBoutique.domaine_boutique}
-              </p>
-            )}
-          </div>
-        </div>
-        <Link to={`/boutique/${boutiqueId}/products/new`} style={{ ...styles.btnPrimary, background: `linear-gradient(135deg, ${themeColor} 0%, ${themeColor}cc 100%)` }}>
-          <FaPlus /> Ajouter un produit
-        </Link>
-      </div>
+    <div className="bg-light min-vh-100 py-4">
+      <div className="container" style={{ maxWidth: '1400px' }}>
+        {/* ============================================================ */}
+        {/* BREADCRUMB */}
+        {/* ============================================================ */}
+        <nav aria-label="breadcrumb" className="mb-3">
+          <ol className="breadcrumb mb-0">
+            <li className="breadcrumb-item">
+              <Link to="/" className="text-decoration-none">
+                <FaHome className="me-1" size={12} />
+                Accueil
+              </Link>
+            </li>
+            <li className="breadcrumb-item">
+              <Link to="/mes-boutiques" className="text-decoration-none">
+                Mes boutiques
+              </Link>
+            </li>
+            <li className="breadcrumb-item active" aria-current="page">
+              Produits
+            </li>
+          </ol>
+        </nav>
 
-      {/* Estadísticas */}
-      <div style={styles.statsContainer}>
-        <div style={styles.statCard}>
-          <div style={styles.statValue}>{boutiqueProducts.products.length}</div>
-          <div style={styles.statLabel}>Total produits</div>
-        </div>
-        <div style={styles.statCard}>
-          <div style={styles.statValue}>
-            {boutiqueProducts.products.filter(p => p.pendiente === true).length}
-          </div>
-          <div style={styles.statLabel}>En attente</div>
-        </div>
-        <div style={styles.statCard}>
-          <div style={styles.statValue}>
-            {boutiqueProducts.products.filter(p => p.isActive !== false && p.pendiente !== true).length}
-          </div>
-          <div style={styles.statLabel}>Actifs</div>
-        </div>
-      </div>
+        {/* ============================================================ */}
+        {/* HEADER */}
+        {/* ============================================================ */}
+        <div className="card border-0 shadow-sm mb-4">
+          <div className="card-body p-3 p-md-4">
+            <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+              <div className="d-flex align-items-start gap-3">
+                <Link
+                  to="/mes-boutiques"
+                  className="btn btn-light btn-sm d-flex align-items-center"
+                  title="Retour à mes boutiques"
+                >
+                  <FaArrowLeft className="me-md-2" />
+                  <span className="d-none d-md-inline">Retour</span>
+                </Link>
 
-      {/* Contenido principal - GRID DE CARDS */}
-      {boutiqueProducts.products.length === 0 ? (
-        <div style={styles.emptyState}>
-          <FaBox size={60} style={styles.emptyStateIcon} />
-          <h3 style={styles.emptyStateTitle}>Aucun produit</h3>
-          <p style={styles.emptyStateText}>Ajoutez votre premier produit à cette boutique</p>
-          <Link to={`/boutique/${boutiqueId}/products/new`} style={{ ...styles.btnPrimary, background: `linear-gradient(135deg, ${themeColor} 0%, ${themeColor}cc 100%)` }}>
-            Ajouter un produit
-          </Link>
+                <div>
+                  <h1 className="h4 mb-1 fw-bold d-flex align-items-center flex-wrap gap-2">
+                    <FaBox style={{ color: themeColor }} />
+                    <span>Produits de {boutiqueName}</span>
+                  </h1>
+                  {currentBoutique?.domaine_boutique && (
+                    <small className="text-muted d-flex align-items-center gap-1">
+                      <FaStore size={11} />
+                      {currentBoutique.domaine_boutique}
+                    </small>
+                  )}
+                </div>
+              </div>
+
+              <Link
+                to={newProductUrl}
+                className="btn btn-lg d-inline-flex align-items-center gap-2 align-self-start align-self-md-center"
+                style={{
+                  backgroundColor: themeColor,
+                  borderColor: themeColor,
+                  color: '#fff',
+                }}
+              >
+                <FaPlus />
+                <span className="d-none d-sm-inline">Ajouter un produit</span>
+                <span className="d-sm-none">Ajouter</span>
+              </Link>
+            </div>
+          </div>
         </div>
-      ) : (
-        <div style={styles.productsGrid}>
-          {boutiqueProducts.products.map(product => (
-            <ProductManagementCard 
-              key={product._id}
-              product={product}
-              boutiqueId={boutiqueId}
-              onDelete={handleDelete}
-              themeColor={themeColor}
+
+        {/* ============================================================ */}
+        {/* ALERT ERROR */}
+        {/* ============================================================ */}
+        {error && (
+          <div className="alert alert-danger alert-dismissible fade show" role="alert">
+            <FaExclamationTriangle className="me-2" />
+            {error}
+            <button
+              type="button"
+              className="btn-close"
+              onClick={() => setError(null)}
+              aria-label="Fermer"
             />
-          ))}
+          </div>
+        )}
+
+        {/* ============================================================ */}
+        {/* STATS */}
+        {/* ============================================================ */}
+        <div className="row g-3 mb-4">
+          {/* Total */}
+          <div className="col-12 col-sm-4">
+            <div className="card border-0 shadow-sm h-100">
+              <div className="card-body d-flex align-items-center gap-3">
+                <div
+                  className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{
+                    width: '48px',
+                    height: '48px',
+                    backgroundColor: `${themeColor}15`,
+                    color: themeColor,
+                  }}
+                >
+                  <FaBox size={20} />
+                </div>
+                <div>
+                  <div className="h4 mb-0 fw-bold">{stats.total}</div>
+                  <small className="text-muted text-uppercase">Total produits</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* En attente */}
+          <div className="col-12 col-sm-4">
+            <div className="card border-0 shadow-sm h-100">
+              <div className="card-body d-flex align-items-center gap-3">
+                <div
+                  className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 bg-warning bg-opacity-10 text-warning"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <FaClock size={20} />
+                </div>
+                <div>
+                  <div className="h4 mb-0 fw-bold">{stats.pending}</div>
+                  <small className="text-muted text-uppercase">En attente</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Actifs */}
+          <div className="col-12 col-sm-4">
+            <div className="card border-0 shadow-sm h-100">
+              <div className="card-body d-flex align-items-center gap-3">
+                <div
+                  className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 bg-success bg-opacity-10 text-success"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <FaCheckCircle size={20} />
+                </div>
+                <div>
+                  <div className="h4 mb-0 fw-bold">{stats.active}</div>
+                  <small className="text-muted text-uppercase">Actifs</small>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      )}
+
+        {/* ============================================================ */}
+        {/* EMPTY STATE */}
+        {/* ============================================================ */}
+        {boutiqueProducts.products.length === 0 ? (
+          <div className="card border-0 shadow-sm">
+            <div className="card-body text-center py-5">
+              <div
+                className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                style={{
+                  width: '100px',
+                  height: '100px',
+                  backgroundColor: `${themeColor}10`,
+                  color: themeColor,
+                }}
+              >
+                <FaBox size={48} />
+              </div>
+              <h3 className="h5 fw-bold mb-2">Aucun produit pour le moment</h3>
+              <p className="text-muted mb-4">
+                Ajoutez votre premier produit à cette boutique pour commencer à vendre
+              </p>
+              <Link
+                to={newProductUrl}
+                className="btn btn-lg d-inline-flex align-items-center gap-2"
+                style={{
+                  backgroundColor: themeColor,
+                  borderColor: themeColor,
+                  color: '#fff',
+                }}
+              >
+                <FaPlus />
+                Ajouter mon premier produit
+              </Link>
+            </div>
+          </div>
+        ) : (
+          /* ============================================================ */
+          /* GRID DE PRODUCTOS */
+          /* ============================================================ */
+          <div className="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 g-md-4">
+            {boutiqueProducts.products.map((product) => (
+              <div key={product._id} className="col">
+                <ProductManagementCard
+                  product={product}
+                  boutiqueId={boutiqueId}
+                  onDelete={handleDelete}
+                  themeColor={themeColor}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 };
-
-// Estilos en línea
-const styles = {
-  container: {
-    maxWidth: '1400px',
-    margin: '0 auto',
-    padding: '24px',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    background: '#f8fafc',
-    minHeight: '100vh'
-  },
-  pageHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: '30px',
-    flexWrap: 'wrap',
-    gap: '15px',
-    background: 'white',
-    padding: '24px',
-    borderRadius: '20px',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)'
-  },
-  headerLeft: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '20px',
-    flexWrap: 'wrap'
-  },
-  headerTitle: {
-    fontSize: '1.5rem',
-    margin: 0,
-    color: '#1f2937',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    fontWeight: '600'
-  },
-  boutiqueInfo: {
-    fontSize: '0.8rem',
-    color: '#64748b',
-    margin: '4px 0 0 0',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px'
-  },
-  backLink: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    color: '#64748b',
-    textDecoration: 'none',
-    padding: '8px 16px',
-    borderRadius: '12px',
-    transition: 'all 0.2s ease',
-    background: '#f1f5f9',
-    fontSize: '0.9rem'
-  },
-  btnPrimary: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    color: 'white',
-    padding: '10px 24px',
-    borderRadius: '12px',
-    textDecoration: 'none',
-    fontWeight: '500',
-    transition: 'all 0.2s ease',
-    border: 'none',
-    cursor: 'pointer',
-    fontSize: '0.9rem'
-  },
-  statsContainer: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-    gap: '16px',
-    marginBottom: '30px'
-  },
-  statCard: {
-    background: 'white',
-    borderRadius: '16px',
-    padding: '20px',
-    textAlign: 'center',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)'
-  },
-  statValue: {
-    fontSize: '2rem',
-    fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: '8px'
-  },
-  statLabel: {
-    fontSize: '0.8rem',
-    color: '#64748b',
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px'
-  },
-  productsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-    gap: '24px'
-  },
-  emptyState: {
-    textAlign: 'center',
-    padding: '60px 20px',
-    background: 'white',
-    borderRadius: '20px',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)'
-  },
-  emptyStateIcon: {
-    color: '#cbd5e1',
-    marginBottom: '20px'
-  },
-  emptyStateTitle: {
-    fontSize: '1.25rem',
-    color: '#1e293b',
-    marginBottom: '10px',
-    fontWeight: '600'
-  },
-  emptyStateText: {
-    color: '#64748b',
-    marginBottom: '25px'
-  },
-  loadingContainer: {
-    textAlign: 'center',
-    padding: '60px 20px',
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  spinner: {
-    animation: 'spin 1s linear infinite'
-  }
-};
-
-// Agregar animación
-const styleSheet = document.createElement("style");
-styleSheet.textContent = `
-  @keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-`;
-document.head.appendChild(styleSheet);
 
 export default ProductsBoutiquePage;

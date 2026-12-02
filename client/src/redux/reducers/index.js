@@ -30,9 +30,11 @@ import posts from './postReducer'
 import category from './categoryReducer'
 import { accordionReducer } from './accordionReducer'
 import boutique from './boutiqueReducer'
-import boutiqueProduct from './boutiqueProductReducer'  // 🔥 SOLO UNA VEZ
 import boutiqueAprove from './boutiqueAproveReducer'
-import productAprove from './productAproveReducer'
+import boutiqueProduct from './boutiqueProductReducer'  // 🔥 SOLO UNA VEZ
+import productAprove from './boutiqueProductAproveReducer'; // 🔥 NUEVO reducer
+
+ 
 import filter from './filterReducer.'
 import carousel from './carouselReducer'
 import video  from './videoReducer'
@@ -61,7 +63,7 @@ export default combineReducers({
     languageReducer,
     roleReducer,
     homeUsers,
-    
+ 
     usersActionReducer,
     ProvaReducer,
     reportReducer,

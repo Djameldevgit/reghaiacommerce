@@ -303,7 +303,7 @@ const Home = () => {
             loader={
               <div className="text-center py-5">
                 <Spinner animation="border" variant="primary" />
-                <p className="mt-3 text-muted">Chargement de plus de catégories...</p>
+                <p className="mt-3 text-muted">Chargement catégories...</p>
               </div>
             }
             endMessage={

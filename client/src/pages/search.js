@@ -6,9 +6,7 @@ import Posts from "../components/home/Posts";
 import LoadIcon from "../images/loading.gif";
 
 // 🔷 COMPONENTES ESENCIALES PARA BÚSQUEDA
-import SubCategoryTelephone from '../components/forms/Telephone/SubCategoryTelephone';
-import SubCategoryVetements from '../components/forms/vetements/SubCategoryVetements';
-
+ 
 import {
   Container,
   Form,
@@ -22,7 +20,7 @@ import {
   Collapse,
 } from "react-bootstrap";
 
-export default function SearchPage() {
+export default function search() {
   const { t, i18n } = useTranslation('search');
   const languageReducer = useSelector(state => state.languageReducer);
   
@@ -145,14 +143,7 @@ export default function SearchPage() {
       }
     };
 
-    switch (filters.category) {
-      case 'vetements':
-        return <SubCategoryVetements {...props} />;
-      case 'telephones':
-        return <SubCategoryTelephone {...props} />;
-      default:
-        return null;
-    }
+ 
   };
 
   // 🔹 Renderizar opciones de tipoArticulo según categoría

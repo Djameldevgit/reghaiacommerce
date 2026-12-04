@@ -29,6 +29,7 @@ import {
   FaDownload,
   FaVideo
 } from 'react-icons/fa';
+import { BsCartFill } from 'react-icons/bs';
 
 import { Navbar, Container, NavDropdown, Badge } from 'react-bootstrap';
 import VerifyModal from '../authAndVerify/VerifyModal';
@@ -462,6 +463,42 @@ const Navbar2 = () => {
                 title={t('addPost') || 'Créer une annonce'}
               >
                 <FaPlus size={isMobile ? 14 : 16} style={{ color: 'white' }} />
+              </Link>
+            )}
+
+            {/* Carrito de compras - Solo para usuarios autenticados */}
+            {auth.user && (
+              <Link
+                to="/cart"
+                className="position-relative text-decoration-none d-flex align-items-center justify-content-center icon-button"
+                style={{
+                  width: isMobile ? '38px' : '42px',
+                  height: isMobile ? '38px' : '42px',
+                  borderRadius: '10px',
+                  backgroundColor: settings.style ? 'rgba(255,255,255,0.1)' : 'rgba(102, 126, 234, 0.1)',
+                  transition: 'all 0.3s ease',
+                  flexShrink: 0
+                }}
+                title={t('cart') || 'Panier'}
+              >
+                <BsCartFill size={isMobile ? 18 : 20} style={{ color: '#667eea' }} />
+                {totalItems > 0 && (
+                  <Badge
+                    pill
+                    style={{
+                      fontSize: '0.6rem',
+                      position: 'absolute',
+                      top: '-2px',
+                      [isRTL ? 'left' : 'right']: '-2px',
+                      padding: '3px 6px',
+                      background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                      border: '2px solid ' + (settings.style ? '#16213e' : '#ffffff'),
+                      boxShadow: '0 2px 6px rgba(245, 87, 108, 0.4)'
+                    }}
+                  >
+                    {totalItems > 9 ? '9+' : totalItems}
+                  </Badge>
+                )}
               </Link>
             )}
 
@@ -906,53 +943,15 @@ const Navbar2 = () => {
             margin: 3px 6px !important;
             width: calc(100% - 12px) !important;
           }
-
-          .admin-panel-header {
-            padding: 8px 14px;
-            margin: 4px 10px 6px 10px;
-            font-size: 0.8rem;
-          }
-        }
-
-        /* Optimización para PC (hover effects) */
-        @media (min-width: 701px) {
-          .custom-menu-item:hover {
-            transform: translateX(4px);
-          }
-          
-          .icon-button:hover {
-            transform: translateY(-2px);
-          }
-        }
-
-        /* Fix para touch en móviles */
-        @media (hover: none) and (pointer: coarse) {
-          .icon-button:hover {
-            transform: none;
-          }
-
-          .icon-button:active {
-            transform: scale(0.95);
-            opacity: 0.8;
-          }
-
-          .custom-menu-item:hover {
-            transform: none;
-          }
-
-          .custom-menu-item:active {
-            background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%) !important;
-          }
-        }
-
-        /* Prevenir zoom en doble tap */
-        * {
-          touch-action: manipulation;
         }
       `}</style>
 
-      {/* Modales */}
-      <VerifyModal
+
+
+
+
+ {/* Modales */}
+ <VerifyModal
         show={showVerifyModal}
         onClose={() => setShowVerifyModal(false)}
       />
@@ -979,6 +978,15 @@ const Navbar2 = () => {
         title={t('menu') || "Menú"}
         user={auth.user}
       />
+    
+
+
+
+
+
+
+
+
     </>
   );
 };

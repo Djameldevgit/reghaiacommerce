@@ -43,8 +43,9 @@ import CreateImageWizard from './pages/video/CreateImageWizard';
 import EditImageWizard from './pages/video/EditImageWizar';
 import Conversation from './pages/message/[id]';
 import Message from './pages/message/index';
+import Cart from './pages/carte/Cart';
+import CheckoutBoutique from './pages/carte/CheckoutBoutique';
  
-
 // ============================================
 // ✅ SONIDO Y VIBRACIÓN - AUTOMÁTICO (sin esperar click)
 // ============================================
@@ -283,8 +284,9 @@ function App() {
           <Route exact path="/mes-products-boutiques" component={MesProductsBoutiques} />
           <Route exact path="/products-boutique-page/:boutiqueId" component={ProductsBoutiquePage} />
           <Route exact path="/boutique/:id" component={BoutiqueDetailPage} />
-          <Route path="/payment-boutique/:boutiqueId" component={PaymentBoutique} />
-   
+          <Route exact path="/payment-boutique/:boutiqueId" component={PaymentBoutique} />
+          <Route exact path="/cart" component={Cart} />
+          <Route exact path="/checkout-boutique" component={CheckoutBoutique} />
           <Route exact path="/creer-annonce" component={CreateAnnoncePage} />
           <Route exact path="/edit-post/:id" component={CreateAnnoncePage} />
           <Route exact path="/post/:id" component={PostId} />

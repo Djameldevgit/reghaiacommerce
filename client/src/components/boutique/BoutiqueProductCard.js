@@ -1,69 +1,76 @@
-// 📂 components/boutique/boutiquePost/BoutiqueProductCard.jsx - VERSIÓN CORREGIDA
-
+// 📂 components/boutique/boutiquePost/BoutiqueProductCard.jsx
 import React, { useState, useRef, useEffect } from 'react';
-import { Card, Badge, Modal, Button, Spinner, Tooltip, OverlayTrigger } from 'react-bootstrap';
 import { useHistory } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { 
+import {
   FaStore, FaMapMarkerAlt, FaTag, FaEye, FaClock, FaEdit, FaTrash, FaArchive,
   FaHeart, FaRegHeart, FaShare, FaWhatsapp, FaFacebook, FaTwitter, FaCopy, FaCheck,
-  FaStar, FaRegStar, FaEllipsisV
+  FaStar, FaRegStar, FaEllipsisV, FaShoppingCart
 } from 'react-icons/fa';
 import { deleteBoutiqueProduct, updateBoutiqueProduct } from '../../redux/actions/boutiqueProductAction';
+import { buyProduct } from '../../redux/actions/cartAction';
 import { GLOBALTYPES } from '../../redux/actions/globalTypes';
+
+const NON_CART_CATEGORIES = ['immobilier', 'vehicules', 'vehicule', 'immobilier-location'];
+
+const canUseCartForProduct = (post, boutique) => {
+  if (!post) return false;
+  const boutiqueId = boutique?._id || post.boutique?._id || post.boutique;
+  if (!boutiqueId) return false;
+  if (post.allowCart === false) return false;
+
+  const rawCategory =
+    post.categorie ||
+    post.category?.slug ||
+    post.category?.name ||
+    boutique?.subCategory ||
+    '';
+
+  const normalized = String(rawCategory).toLowerCase().trim();
+  if (NON_CART_CATEGORIES.some((slug) => normalized.includes(slug))) {
+    return false;
+  }
+
+  return true;
+};
 
 const BoutiqueProductCard = ({ post, boutique }) => {
   const history = useHistory();
   const dispatch = useDispatch();
-  
-  // Obtener auth de Redux
-  const auth = useSelector(state => state.auth);
-  
-  // Estados del componente
+
+  const { auth, cart } = useSelector((state) => state);
+
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [imageError, setImageError] = useState(false);
   const [isLiking, setIsLiking] = useState(false);
+  const [isAddingCart, setIsAddingCart] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-  
+
   const menuRef = useRef(null);
 
-  // 🔥 PERMISOS CORRECTOS PARA PRODUCTOS DE BOUTIQUE
   const currentUserId = auth?.user?._id;
-  
-  // 1. Dueño de la boutique (el que creó la boutique)
   const isBoutiqueOwner = currentUserId === boutique?.user?._id;
-  
-  // 2. Creador del producto (el que publicó este producto específico)
   const isProductCreator = currentUserId === post.user?._id;
-  
-  // 3. Admin
   const isAdmin = auth?.user?.role === 'admin';
-  
-  // 🔥 Puede editar si es dueño de la boutique, creador del producto, o admin
   const canEdit = isBoutiqueOwner || isProductCreator || isAdmin;
 
-  // Verificar like
   const isLiked = post.likes?.includes(currentUserId) || false;
   const likesCount = post.likes?.length || 0;
   const mainColor = boutique?.couleur_theme || '#6366F1';
+  const isActive = post.isActive !== false;
+  const showCartIcon = canUseCartForProduct(post, boutique);
+  const outOfStock = typeof post.stock === 'number' && post.stock <= 0;
 
-  // Log para depuración
-  useEffect(() => {
-    console.log('🔍 [CARD] Permisos:', {
-      currentUserId,
-      boutiqueOwnerId: boutique?.user?._id,
-      productCreatorId: post.user?._id,
-      isBoutiqueOwner,
-      isProductCreator,
-      isAdmin,
-      canEdit
-    });
-  }, [currentUserId, boutique, post, isBoutiqueOwner, isProductCreator, isAdmin, canEdit]);
+  // Verificar si este producto ya está en el carrito del usuario
+  const cartItem = cart?.items?.find((item) => {
+    const itemProdId = typeof item.product === 'object' ? item.product?._id : item.product;
+    return (itemProdId || item.postId || item._id)?.toString() === post._id?.toString();
+  });
+  const isInCart = Boolean(cartItem);
+  const cartQty = cartItem?.quantity || 0;
 
-  // Cerrar menú al hacer clic fuera
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -81,25 +88,72 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     }
   };
 
-  // 🔥 CORREGIDO: Usar /product/ en lugar de /post/
   const handleCardClick = (e) => {
-    if (showMenu) return;
-    if (e.target.closest('button') || e.target.closest('.menu-button')) {
+    if (showMenu || showDeleteModal || showShareModal) return;
+    if (e.target.closest('button') || e.target.closest('a') || e.target.closest('.menu-button')) {
       return;
     }
     history.push(`/product/${post._id}`);
   };
 
-  // EDITAR PRODUCTO
+  // 🛒 AGREGAR O SUMAR AL CARRITO DESDE EL ÍCONO EN LA IMAGEN
+  const handleAddToCart = async (e) => {
+    stopPropagation(e);
+    if (isAddingCart || cart?.loading) return;
+
+    if (!auth?.token || !auth?.user) {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { error: 'Connectez-vous pour ajouter des produits au panier' }
+      });
+      return;
+    }
+
+    if (outOfStock) {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { error: 'Produit en rupture de stock' }
+      });
+      return;
+    }
+
+    const stepQty = isInCart ? 1 : (post.minOrder || 1);
+    if (typeof post.stock === 'number' && cartQty + stepQty > post.stock) {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { error: `Stock maximum atteint (${post.stock})` }
+      });
+      return;
+    }
+
+    setIsAddingCart(true);
+    try {
+      const ok = await dispatch(
+        buyProduct({
+          post,
+          auth,
+          quantity: stepQty
+        })
+      );
+      if (ok) {
+        dispatch({
+          type: GLOBALTYPES.ALERT,
+          payload: {
+            success: isInCart
+              ? `🛒 Quantité mise à jour dans le panier (${cartQty + stepQty})`
+              : '🛒 Produit ajouté au panier'
+          }
+        });
+      }
+    } finally {
+      setIsAddingCart(false);
+    }
+  };
+
   const handleEdit = (e) => {
     stopPropagation(e);
     setShowMenu(false);
-    
-    console.log('✏️ Editando producto:', post._id);
-    console.log('🔑 Auth disponible:', !!auth?.token);
-    
     const editUrl = `/boutique/${boutique?._id}/products/edit/${post._id}`;
-    
     history.push({
       pathname: editUrl,
       state: {
@@ -110,39 +164,34 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     });
   };
 
-  // ELIMINAR PRODUCTO
   const handleDelete = async (e) => {
     stopPropagation(e);
-    setShowMenu(false);
     setIsDeleting(true);
-    
-    console.log('🗑️ Eliminando producto:', post._id);
-    
+
     if (!auth?.token) {
-      console.error('❌ No hay token para eliminar');
-      dispatch({ 
-        type: GLOBALTYPES.ALERT, 
+      dispatch({
+        type: GLOBALTYPES.ALERT,
         payload: { error: 'Veuillez vous reconnecter pour supprimer ce produit' }
       });
       setIsDeleting(false);
       return;
     }
-    
+
     try {
-      await dispatch(deleteBoutiqueProduct({ 
-        boutiqueId: boutique?._id, 
-        productId: post._id, 
-        auth 
+      await dispatch(deleteBoutiqueProduct({
+        boutiqueId: boutique?._id,
+        productId: post._id,
+        auth
       }));
       setShowDeleteModal(false);
-      dispatch({ 
-        type: GLOBALTYPES.ALERT, 
+      setShowMenu(false);
+      dispatch({
+        type: GLOBALTYPES.ALERT,
         payload: { success: '✅ Produit supprimé avec succès!' }
       });
     } catch (error) {
-      console.error('❌ Error deleting product:', error);
-      dispatch({ 
-        type: GLOBALTYPES.ALERT, 
+      dispatch({
+        type: GLOBALTYPES.ALERT,
         payload: { error: error.response?.data?.message || 'Erreur lors de la suppression' }
       });
     } finally {
@@ -150,37 +199,32 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     }
   };
 
-  // ACTIVAR/DESACTIVAR PRODUCTO
   const handleToggleActive = async (e) => {
     stopPropagation(e);
     setShowMenu(false);
-    
-    console.log('🔄 Cambiando estado del producto:', post._id);
-    
+
     if (!auth?.token) {
-      console.error('❌ No hay token para cambiar estado');
-      dispatch({ 
-        type: GLOBALTYPES.ALERT, 
+      dispatch({
+        type: GLOBALTYPES.ALERT,
         payload: { error: 'Veuillez vous reconnecter pour modifier ce produit' }
       });
       return;
     }
-    
+
     try {
-      await dispatch(updateBoutiqueProduct({ 
-        boutiqueId: boutique?._id, 
+      await dispatch(updateBoutiqueProduct({
+        boutiqueId: boutique?._id,
         productId: post._id,
         productData: { isActive: !post.isActive },
-        auth 
+        auth
       }));
-      dispatch({ 
-        type: GLOBALTYPES.ALERT, 
+      dispatch({
+        type: GLOBALTYPES.ALERT,
         payload: { success: post.isActive ? '📦 Produit désactivé' : '📦 Produit activé' }
       });
     } catch (error) {
-      console.error('❌ Error toggling product status:', error);
-      dispatch({ 
-        type: GLOBALTYPES.ALERT, 
+      dispatch({
+        type: GLOBALTYPES.ALERT,
         payload: { error: error.response?.data?.message || 'Erreur lors de la modification' }
       });
     }
@@ -192,8 +236,6 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     setIsLiking(true);
     try {
       console.log(`${isLiked ? 'Unlike' : 'Like'} producto:`, post._id);
-    } catch (error) {
-      console.error('Error liking product:', error);
     } finally {
       setIsLiking(false);
     }
@@ -204,26 +246,22 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     setShowShareModal(true);
   };
 
-  // 🔥 CORREGIDO: Usar /product/ en lugar de /post/
+  const getShareUrl = () => `${window.location.origin}/product/${post._id}`;
+
   const copyLink = async (e) => {
     stopPropagation(e);
-    const url = `${window.location.origin}/product/${post._id}`;
+    const url = getShareUrl();
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      dispatch({ 
-        type: GLOBALTYPES.ALERT, 
+      dispatch({
+        type: GLOBALTYPES.ALERT,
         payload: { success: 'Lien copié dans le presse-papier!' }
       });
     } catch (err) {
       console.error('Failed to copy:', err);
     }
-  };
-
-  // 🔥 CORREGIDO: Usar /product/ en lugar de /post/ para compartir en redes sociales
-  const getShareUrl = () => {
-    return `${window.location.origin}/product/${post._id}`;
   };
 
   const getImage = () => {
@@ -236,7 +274,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
   const formatPrice = (price) => {
     if (!price || price === 0) return 'Gratuit';
-    return `${price.toLocaleString()} DA`;
+    return `${Number(price).toLocaleString()} DA`;
   };
 
   const getEtatLabel = (etat) => {
@@ -264,31 +302,56 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     const stars = [];
     const roundedScore = Math.round(score);
     for (let i = 1; i <= 5; i++) {
-      if (i <= roundedScore) {
-        stars.push(<FaStar key={i} size={10} className="text-warning" />);
-      } else {
-        stars.push(<FaRegStar key={i} size={10} className="text-secondary" />);
-      }
+      stars.push(
+        i <= roundedScore
+          ? <FaStar key={i} size={10} className="text-warning" />
+          : <FaRegStar key={i} size={10} className="text-light" />
+      );
     }
     return stars;
   };
 
   const imageUrl = getImage();
-  const isActive = post.isActive !== false;
   const scoreStars = getScoreStars(post.score);
   const shareUrl = getShareUrl();
 
-  const renderTooltip = (text) => (
-    <Tooltip id="button-tooltip">{text}</Tooltip>
-  );
+  // Color del ícono de carrito según estado: agotado, ya en carrito, o disponible
+  const getCartButtonStyle = () => {
+    if (outOfStock || !isActive) {
+      return {
+        backgroundColor: 'rgba(108, 117, 125, 0.9)',
+        color: '#fff',
+        border: '2px solid rgba(255,255,255,0.75)'
+      };
+    }
+    if (isInCart) {
+      return {
+        backgroundColor: '#198754', // Verde: ya está en el carrito
+        color: '#fff',
+        border: '2px solid #fff'
+      };
+    }
+    return {
+      backgroundColor: '#ffffff', // Limpio sobre la foto; ícono con color de tienda
+      color: mainColor,
+      border: '2px solid rgba(255,255,255,0.9)'
+    };
+  };
+
+  const cartBtnStyle = getCartButtonStyle();
+  const cartTooltipText = outOfStock
+    ? 'Rupture de stock'
+    : isInCart
+      ? `Dans le panier (${cartQty}) — Cliquer pour ajouter +1`
+      : 'Ajouter au panier';
 
   return (
     <>
-      <Card 
-        className={`boutique-product-card h-100 border-0 ${!isActive ? 'opacity-50' : ''}`}
+      <div
+        className={`card boutique-product-card h-100 border-0 ${!isActive ? 'opacity-50' : ''}`}
         onClick={handleCardClick}
-        style={{ 
-          cursor: 'pointer', 
+        style={{
+          cursor: 'pointer',
           transition: 'all 0.3s ease',
           borderRadius: '16px',
           overflow: 'hidden',
@@ -296,10 +359,9 @@ const BoutiqueProductCard = ({ post, boutique }) => {
           position: 'relative'
         }}
       >
-        {/* ... resto del contenido del card (sin cambios) ... */}
         <div className="position-relative" style={{ height: '200px', overflow: 'hidden' }}>
           {imageUrl ? (
-            <img 
+            <img
               src={imageUrl}
               alt={post.title}
               style={{
@@ -309,12 +371,12 @@ const BoutiqueProductCard = ({ post, boutique }) => {
                 transition: 'transform 0.3s ease'
               }}
               onError={(e) => {
-                e.target.src = '/uploads/placeholder.jpg';
-                setImageError(true);
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = '/uploads/placeholder.jpg';
               }}
             />
           ) : (
-            <div 
+            <div
               style={{
                 width: '100%',
                 height: '100%',
@@ -328,11 +390,12 @@ const BoutiqueProductCard = ({ post, boutique }) => {
             </div>
           )}
 
-          <Badge 
-            className="position-absolute top-0 start-0 m-2"
+          {/* Estado */}
+          <span
+            className="badge position-absolute top-0 start-0 m-2"
             style={{
               backgroundColor: getEtatColor(post.etat),
-              padding: '0.25rem 0.75rem',
+              padding: '0.3rem 0.75rem',
               borderRadius: '20px',
               fontSize: '0.7rem',
               fontWeight: '500',
@@ -340,29 +403,15 @@ const BoutiqueProductCard = ({ post, boutique }) => {
             }}
           >
             {getEtatLabel(post.etat)}
-          </Badge>
+          </span>
 
-          <Badge 
-            className="position-absolute bottom-0 end-0 m-2"
-            style={{
-              backgroundColor: mainColor,
-              padding: '0.35rem 0.85rem',
-              borderRadius: '20px',
-              fontSize: '0.8rem',
-              fontWeight: 'bold',
-              zIndex: 2,
-              boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
-            }}
-          >
-            {formatPrice(post.price)}
-          </Badge>
-
+          {/* Estrellas de score */}
           {scoreStars && (
-            <div 
-              className="position-absolute top-0 end-0 m-2 d-flex gap-1"
-              style={{ 
-                backgroundColor: 'rgba(0,0,0,0.6)', 
-                padding: '0.25rem 0.5rem', 
+            <div
+              className="position-absolute top-0 start-50 translate-middle-x mt-2 d-flex gap-1"
+              style={{
+                backgroundColor: 'rgba(0,0,0,0.6)',
+                padding: '0.25rem 0.55rem',
                 borderRadius: '20px',
                 zIndex: 2
               }}
@@ -371,191 +420,206 @@ const BoutiqueProductCard = ({ post, boutique }) => {
             </div>
           )}
 
-          {/* MENÚ DE TRES PUNTOS */}
+          {/* 🛒 ÍCONO FLOTANTE DE CARRITO DENTRO DE LA IMAGEN (ABAJO A LA IZQUIERDA) */}
+          {showCartIcon && (
+            <button
+              type="button"
+              className="btn rounded-circle p-0 d-flex align-items-center justify-content-center position-absolute bottom-0 start-0 m-2 shadow"
+              title={cartTooltipText}
+              aria-label={cartTooltipText}
+              onClick={handleAddToCart}
+              disabled={isAddingCart || outOfStock || !isActive}
+              style={{
+                width: '38px',
+                height: '38px',
+                zIndex: 10,
+                transition: 'transform 0.2s ease, background-color 0.25s ease, color 0.25s ease',
+                ...cartBtnStyle
+              }}
+            >
+              {isAddingCart ? (
+                <span className="spinner-border spinner-border-sm" role="status" />
+              ) : isInCart && !outOfStock ? (
+                <span className="position-relative d-flex align-items-center justify-content-center w-100 h-100">
+                  <FaShoppingCart size={15} />
+                  {cartQty > 1 && (
+                    <span
+                      className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark"
+                      style={{ fontSize: '0.6rem', padding: '0.18rem 0.35rem' }}
+                    >
+                      {cartQty}
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <FaShoppingCart size={15} />
+              )}
+            </button>
+          )}
+
+          {/* Precio (ABAJO A LA DERECHA) */}
+          <span
+            className="badge position-absolute bottom-0 end-0 m-2"
+            style={{
+              backgroundColor: mainColor,
+              padding: '0.4rem 0.85rem',
+              borderRadius: '20px',
+              fontSize: '0.8rem',
+              fontWeight: 'bold',
+              zIndex: 2,
+              boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+            }}
+          >
+            {formatPrice(post.price)}
+          </span>
+
+          {/* MENÚ DE TRES PUNTOS (BOOTSTRAP 5) */}
           {canEdit && (
-            <div 
+            <div
               ref={menuRef}
               className="position-absolute top-0 end-0 m-2"
               style={{ zIndex: 100 }}
             >
               <button
-                className="menu-button"
+                type="button"
+                className="menu-button btn btn-dark rounded-circle p-0 d-flex align-items-center justify-content-center"
+                title="Options du produit"
                 onClick={(e) => {
                   stopPropagation(e);
-                  setShowMenu(!showMenu);
+                  setShowMenu((prev) => !prev);
                 }}
                 style={{
                   width: '32px',
                   height: '32px',
-                  borderRadius: '50%',
                   backgroundColor: 'rgba(0,0,0,0.8)',
-                  border: '2px solid white',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  outline: 'none'
+                  border: '2px solid #fff'
                 }}
               >
-                <FaEllipsisV size={14} color="white" />
+                <FaEllipsisV size={13} color="#fff" />
               </button>
-              
+
               {showMenu && (
-                <div 
+                <ul
+                  className="dropdown-menu show shadow border-0 py-2"
                   style={{
                     position: 'absolute',
                     top: '40px',
                     right: '0',
-                    backgroundColor: 'white',
-                    borderRadius: '12px',
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
                     minWidth: '180px',
-                    zIndex: 1000,
-                    overflow: 'hidden',
-                    padding: '8px 0'
+                    borderRadius: '12px',
+                    zIndex: 1000
                   }}
                 >
-                  <div 
-                    onClick={handleEdit}
-                    style={{
-                      padding: '10px 16px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      transition: 'background 0.2s ease',
-                      fontSize: '14px',
-                      color: '#333'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f5f5f5'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
-                  >
-                    <FaEdit size={14} color="#007bff" />
-                    <span>Modifier</span>
-                  </div>
-                  
-                  <div 
-                    onClick={handleToggleActive}
-                    style={{
-                      padding: '10px 16px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      transition: 'background 0.2s ease',
-                      fontSize: '14px',
-                      color: '#333'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f5f5f5'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
-                  >
-                    <FaArchive size={14} color="#ffc107" />
-                    <span>{isActive ? 'Désactiver' : 'Activer'}</span>
-                  </div>
-                  
-                  <div 
-                    onClick={() => setShowDeleteModal(true)}
-                    style={{
-                      padding: '10px 16px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      transition: 'background 0.2s ease',
-                      fontSize: '14px',
-                      color: '#dc3545'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f5f5f5'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
-                  >
-                    <FaTrash size={14} />
-                    <span>Supprimer</span>
-                  </div>
-                </div>
+                  <li>
+                    <button
+                      type="button"
+                      className="dropdown-item d-flex align-items-center gap-2 py-2"
+                      onClick={handleEdit}
+                    >
+                      <FaEdit size={14} className="text-primary" />
+                      <span>Modifier</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      className="dropdown-item d-flex align-items-center gap-2 py-2"
+                      onClick={handleToggleActive}
+                    >
+                      <FaArchive size={14} className="text-warning" />
+                      <span>{isActive ? 'Désactiver' : 'Activer'}</span>
+                    </button>
+                  </li>
+                  <li><hr className="dropdown-divider my-1" /></li>
+                  <li>
+                    <button
+                      type="button"
+                      className="dropdown-item d-flex align-items-center gap-2 py-2 text-danger"
+                      onClick={(e) => {
+                        stopPropagation(e);
+                        setShowMenu(false);
+                        setShowDeleteModal(true);
+                      }}
+                    >
+                      <FaTrash size={14} />
+                      <span>Supprimer</span>
+                    </button>
+                  </li>
+                </ul>
               )}
             </div>
           )}
 
-          {/* Overlay con botones de like y compartir */}
-          <div 
-            className="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center gap-2"
+          {/* Overlay Like / Compartir */}
+          <div
+            className="card-hover-actions position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center gap-2"
             style={{
-              backgroundColor: 'rgba(0,0,0,0.5)',
+              backgroundColor: 'rgba(0,0,0,0.45)',
               opacity: 0,
-              transition: 'opacity 0.3s ease',
+              transition: 'opacity 0.25s ease',
               zIndex: 5,
               pointerEvents: 'none'
             }}
-            onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
-            onMouseLeave={(e) => e.currentTarget.style.opacity = '0'}
           >
-            <OverlayTrigger placement="top" overlay={renderTooltip(isLiked ? 'Retirer le like' : 'Aimer')}>
-              <Button 
-                variant="light" 
-                size="sm" 
-                className="rounded-circle action-button"
-                onClick={handleLike}
-                disabled={isLiking}
-                style={{ width: '36px', height: '36px', borderRadius: '50%', pointerEvents: 'auto' }}
-              >
-                {isLiking ? (
-                  <Spinner size="sm" />
-                ) : (
-                  isLiked ? <FaHeart color="red" /> : <FaRegHeart />
-                )}
-              </Button>
-            </OverlayTrigger>
+            <button
+              type="button"
+              className="btn btn-light btn-sm rounded-circle action-button d-flex align-items-center justify-content-center"
+              title={isLiked ? 'Retirer le like' : 'Aimer'}
+              onClick={handleLike}
+              disabled={isLiking}
+              style={{ width: '36px', height: '36px', pointerEvents: 'auto' }}
+            >
+              {isLiking ? (
+                <span className="spinner-border spinner-border-sm" role="status" />
+              ) : isLiked ? (
+                <FaHeart className="text-danger" />
+              ) : (
+                <FaRegHeart />
+              )}
+            </button>
 
-            <OverlayTrigger placement="top" overlay={renderTooltip('Partager')}>
-              <Button 
-                variant="light" 
-                size="sm" 
-                className="rounded-circle action-button share-btn"
-                onClick={handleShare}
-                style={{ width: '36px', height: '36px', borderRadius: '50%', pointerEvents: 'auto' }}
-              >
-                <FaShare />
-              </Button>
-            </OverlayTrigger>
+            <button
+              type="button"
+              className="btn btn-light btn-sm rounded-circle action-button share-btn d-flex align-items-center justify-content-center"
+              title="Partager"
+              onClick={handleShare}
+              style={{ width: '36px', height: '36px', pointerEvents: 'auto' }}
+            >
+              <FaShare />
+            </button>
           </div>
         </div>
 
-        <Card.Body className="d-flex flex-column p-3">
+        <div className="card-body d-flex flex-column p-3">
           <h6 className="fw-bold mb-2" style={{ fontSize: '1rem', lineHeight: '1.3' }}>
             {post.title}
           </h6>
 
           {post.description && (
             <p className="text-muted small mb-2" style={{ fontSize: '0.8rem', lineHeight: '1.4' }}>
-              {post.description.length > 100 
-                ? `${post.description.substring(0, 100)}...` 
+              {post.description.length > 100
+                ? `${post.description.substring(0, 100)}...`
                 : post.description}
             </p>
           )}
 
-          <div className="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
-            <OverlayTrigger placement="top" overlay={renderTooltip(`${post.views || 0} vues`)}>
-              <div className="d-flex align-items-center text-muted small">
-                <FaEye size={12} className="me-1" />
-                <span>{post.views || 0}</span>
-              </div>
-            </OverlayTrigger>
-            
-            <OverlayTrigger placement="top" overlay={renderTooltip(`${likesCount} likes`)}>
-              <div className="d-flex align-items-center text-muted small">
-                <FaHeart size={12} className="me-1 text-danger" />
-                <span>{likesCount}</span>
-              </div>
-            </OverlayTrigger>
+          <div className="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+            <div className="d-flex align-items-center text-muted small" title={`${post.views || 0} vues`}>
+              <FaEye size={12} className="me-1" />
+              <span>{post.views || 0}</span>
+            </div>
 
-            <OverlayTrigger placement="top" overlay={renderTooltip('Date de publication')}>
-              <div className="d-flex align-items-center text-muted small">
-                <FaClock size={12} className="me-1" />
-                <span>
-                  {new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
-                </span>
-              </div>
-            </OverlayTrigger>
+            <div className="d-flex align-items-center text-muted small" title={`${likesCount} likes`}>
+              <FaHeart size={12} className="me-1 text-danger" />
+              <span>{likesCount}</span>
+            </div>
+
+            <div className="d-flex align-items-center text-muted small" title="Date de publication">
+              <FaClock size={12} className="me-1" />
+              <span>
+                {new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+              </span>
+            </div>
           </div>
 
           {post.wilaya && (
@@ -567,7 +631,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
           {(post.categorie || post.subCategory) && (
             <div className="mt-2">
-              <span 
+              <span
                 style={{
                   backgroundColor: `${mainColor}15`,
                   color: mainColor,
@@ -584,86 +648,143 @@ const BoutiqueProductCard = ({ post, boutique }) => {
               </span>
             </div>
           )}
-        </Card.Body>
-      </Card>
+        </div>
+      </div>
 
-      {/* Modal de eliminar */}
-      <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered onClick={stopPropagation}>
-        <Modal.Header closeButton>
-          <Modal.Title>Confirmer la suppression</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p>Êtes-vous sûr de vouloir supprimer le produit <strong>{post.title}</strong> ?</p>
-          <p className="text-danger small">Cette action est irréversible.</p>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowDeleteModal(false)}>Annuler</Button>
-          <Button variant="danger" onClick={handleDelete} disabled={isDeleting}>
-            {isDeleting ? <Spinner size="sm" className="me-1" /> : null}
-            {isDeleting ? 'Suppression...' : 'Supprimer'}
-          </Button>
-        </Modal.Footer>
-      </Modal>
-
-      {/* 🔥 CORREGIDO: Modal de compartir con la nueva URL */}
-      <Modal show={showShareModal} onHide={() => setShowShareModal(false)} centered onClick={stopPropagation}>
-        <Modal.Header closeButton>
-          <Modal.Title>Partager ce produit</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <div className="d-flex justify-content-around py-3">
-            <Button 
-              variant="success" 
-              className="rounded-circle" 
-              style={{ width: '50px', height: '50px' }} 
-              onClick={(e) => { 
-                stopPropagation(e); 
-                window.open(`https://wa.me/?text=${encodeURIComponent(`${post.title} - ${shareUrl}`)}`, '_blank'); 
-              }}
-            >
-              <FaWhatsapp size={24} />
-            </Button>
-            <Button 
-              variant="primary" 
-              className="rounded-circle" 
-              style={{ width: '50px', height: '50px' }} 
-              onClick={(e) => { 
-                stopPropagation(e); 
-                window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`, '_blank'); 
-              }}
-            >
-              <FaFacebook size={24} />
-            </Button>
-            <Button 
-              variant="info" 
-              className="rounded-circle" 
-              style={{ width: '50px', height: '50px' }} 
-              onClick={(e) => { 
-                stopPropagation(e); 
-                window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`, '_blank'); 
-              }}
-            >
-              <FaTwitter size={24} />
-            </Button>
-            <Button 
-              variant="secondary" 
-              className="rounded-circle" 
-              style={{ width: '50px', height: '50px' }} 
-              onClick={copyLink}
-            >
-              {copied ? <FaCheck size={24} /> : <FaCopy size={24} />}
-            </Button>
+      {/* MODAL ELIMINAR (BOOTSTRAP 5) */}
+      {showDeleteModal && (
+        <>
+          <div className="modal-backdrop fade show" style={{ zIndex: 1040 }} />
+          <div
+            className="modal fade show d-block"
+            tabIndex="-1"
+            role="dialog"
+            style={{ zIndex: 1050 }}
+            onClick={stopPropagation}
+          >
+            <div className="modal-dialog modal-dialog-centered" role="document">
+              <div className="modal-content border-0 shadow">
+                <div className="modal-header">
+                  <h5 className="modal-title">Confirmer la suppression</h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    onClick={() => setShowDeleteModal(false)}
+                  />
+                </div>
+                <div className="modal-body">
+                  <p>Êtes-vous sûr de vouloir supprimer le produit <strong>{post.title}</strong> ?</p>
+                  <p className="text-danger small mb-0">Cette action est irréversible.</p>
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setShowDeleteModal(false)}
+                    disabled={isDeleting}
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger d-flex align-items-center gap-2"
+                    onClick={handleDelete}
+                    disabled={isDeleting}
+                  >
+                    {isDeleting && <span className="spinner-border spinner-border-sm" role="status" />}
+                    <span>{isDeleting ? 'Suppression...' : 'Supprimer'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-        </Modal.Body>
-      </Modal>
+        </>
+      )}
 
-      <style jsx="true">{`
+      {/* MODAL COMPARTIR (BOOTSTRAP 5) */}
+      {showShareModal && (
+        <>
+          <div className="modal-backdrop fade show" style={{ zIndex: 1040 }} />
+          <div
+            className="modal fade show d-block"
+            tabIndex="-1"
+            role="dialog"
+            style={{ zIndex: 1050 }}
+            onClick={stopPropagation}
+          >
+            <div className="modal-dialog modal-dialog-centered" role="document">
+              <div className="modal-content border-0 shadow">
+                <div className="modal-header">
+                  <h5 className="modal-title">Partager ce produit</h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    onClick={() => setShowShareModal(false)}
+                  />
+                </div>
+                <div className="modal-body">
+                  <div className="d-flex justify-content-around py-3">
+                    <button
+                      type="button"
+                      className="btn btn-success rounded-circle d-flex align-items-center justify-content-center"
+                      style={{ width: '50px', height: '50px' }}
+                      onClick={(e) => {
+                        stopPropagation(e);
+                        window.open(`https://wa.me/?text=${encodeURIComponent(`${post.title} - ${shareUrl}`)}`, '_blank', 'noopener,noreferrer');
+                      }}
+                    >
+                      <FaWhatsapp size={24} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary rounded-circle d-flex align-items-center justify-content-center"
+                      style={{ width: '50px', height: '50px' }}
+                      onClick={(e) => {
+                        stopPropagation(e);
+                        window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`, '_blank', 'noopener,noreferrer');
+                      }}
+                    >
+                      <FaFacebook size={24} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-info text-white rounded-circle d-flex align-items-center justify-content-center"
+                      style={{ width: '50px', height: '50px' }}
+                      onClick={(e) => {
+                        stopPropagation(e);
+                        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`, '_blank', 'noopener,noreferrer');
+                      }}
+                    >
+                      <FaTwitter size={24} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary rounded-circle d-flex align-items-center justify-content-center"
+                      style={{ width: '50px', height: '50px' }}
+                      onClick={copyLink}
+                    >
+                      {copied ? <FaCheck size={24} /> : <FaCopy size={24} />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      <style>{`
         .boutique-product-card:hover {
           transform: translateY(-5px);
           box-shadow: 0 12px 24px rgba(0,0,0,0.12) !important;
         }
         .boutique-product-card:hover img {
           transform: scale(1.05);
+        }
+        .boutique-product-card:hover .card-hover-actions {
+          opacity: 1 !important;
         }
         .action-button {
           transition: transform 0.2s ease;

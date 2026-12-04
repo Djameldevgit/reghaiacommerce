@@ -1,5 +1,5 @@
 // 📂 pages/CreateBoutiqueWizard.jsx - VERSIÓN BOOTSTRAP 5 NATIVO
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useHistory } from 'react-router-dom';
 import { ChromePicker } from 'react-color';
@@ -44,6 +44,15 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
       telephone: auth?.user?.mobile || '',
       wilaya: '',
       adresse: '',
+    },
+    paymentMethods: {
+      cod: true,
+      ccp: {
+        enabled: false,
+        rip: '',
+        baridimob: '',
+        holderName: '',
+      },
     },
     user: auth?.user?._id || null,
     reseaux_sociaux: {
@@ -125,6 +134,21 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
   // ============================================================
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
+
+    if (name.startsWith('paymentMethods.ccp.')) {
+      const field = name.split('.')[2];
+      setFormData((prev) => ({
+        ...prev,
+        paymentMethods: {
+          ...prev.paymentMethods,
+          ccp: {
+            ...prev.paymentMethods?.ccp,
+            [field]: type === 'checkbox' ? checked : value,
+          },
+        },
+      }));
+      return;
+    }
 
     if (name.includes('.')) {
       const [parent, child] = name.split('.');
@@ -276,10 +300,8 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
       throw new Error('Utilisateur non identifié');
     }
 
-    // ✅ Enviamos SOLO los campos del schema.
-    // Los extra (montant_*, transaction_id, methode_paiement, etc.) se quedan
-    // en el payload por compatibilidad con tu backend actual, que los ignora
-    // silenciosamente. Si quieres quitarlos del todo, borra esas líneas.
+    const ccpEnabled = Boolean(formData.paymentMethods?.ccp?.enabled);
+
     const submitData = {
       nom_boutique: formData.nom_boutique || '',
       categorie: formData.categorie || '',
@@ -306,6 +328,15 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
         telephone: formData.proprietaire?.telephone || auth?.user?.mobile || '',
         wilaya: formData.proprietaire?.wilaya || '',
         adresse: formData.proprietaire?.adresse || '',
+      },
+      paymentMethods: {
+        cod: formData.paymentMethods?.cod !== false,
+        ccp: {
+          enabled: ccpEnabled,
+          rip: ccpEnabled ? (formData.paymentMethods?.ccp?.rip || '').trim() : '',
+          baridimob: ccpEnabled ? (formData.paymentMethods?.ccp?.baridimob || '').trim() : '',
+          holderName: ccpEnabled ? (formData.paymentMethods?.ccp?.holderName || '').trim() : '',
+        },
       },
       reseaux_sociaux: formData.reseaux_sociaux || {
         facebook: '',
@@ -342,7 +373,6 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
       setError('Utilisateur non identifié');
       return;
     }
-    // Para pago, logo obligatorio
     if (!isFreePlan && images.length === 0) {
       setError('Au moins une image est requise pour votre boutique');
       return;
@@ -412,6 +442,15 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
           wilaya: boutiqueData.proprietaire?.wilaya || '',
           adresse: boutiqueData.proprietaire?.adresse || '',
         },
+        paymentMethods: {
+          cod: boutiqueData.paymentMethods?.cod !== false,
+          ccp: {
+            enabled: Boolean(boutiqueData.paymentMethods?.ccp?.enabled),
+            rip: boutiqueData.paymentMethods?.ccp?.rip || '',
+            baridimob: boutiqueData.paymentMethods?.ccp?.baridimob || '',
+            holderName: boutiqueData.paymentMethods?.ccp?.holderName || '',
+          },
+        },
         user: boutiqueData.user?._id || boutiqueData.user || auth?.user?._id,
         reseaux_sociaux: {
           facebook: boutiqueData.reseaux_sociaux?.facebook || '',
@@ -463,10 +502,10 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
     <div className="create-boutique-wizard container py-4">
       {/* HEADER */}
       <div className="text-center mb-4">
-        <h2 className="fw-bold">
+        <h2 className="fw-bold mb-1">
           {isEdit ? '✏️ Modifier votre boutique' : '🏪 Créer votre boutique'}
         </h2>
-        <p className="text-muted">
+        <p className="text-muted mb-0">
           {isEdit
             ? 'Mettez à jour vos informations'
             : 'Créez votre boutique en ligne en quelques étapes'}
@@ -474,52 +513,54 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
       </div>
 
       {/* PROGRESS */}
-      <div className="mb-5">
-        <div className="d-flex justify-content-between align-items-start mb-3">
-          {[1, 2, ...(isFreePlan ? [] : [3])].map((step) => {
-            const isActive = currentStep === step;
-            const isCompleted = currentStep > step;
-            return (
-              <div key={step} className="text-center flex-fill">
-                <div
-                  className={`step-circle mx-auto d-flex align-items-center justify-content-center rounded-circle fw-bold ${
-                    isActive
-                      ? 'bg-primary text-white shadow'
-                      : isCompleted
-                      ? 'bg-success text-white'
-                      : 'bg-light text-muted border'
-                  }`}
-                  style={{ width: '44px', height: '44px', transition: 'all .2s' }}
-                >
-                  {isCompleted ? '✓' : step === 1 ? '💎' : step === 2 ? '📝' : '💳'}
+      <div className="card border-0 shadow-sm mb-4">
+        <div className="card-body py-3 px-4">
+          <div className="d-flex justify-content-between align-items-start mb-3">
+            {[1, 2, ...(isFreePlan ? [] : [3])].map((step) => {
+              const isActive = currentStep === step;
+              const isCompleted = currentStep > step;
+              return (
+                <div key={step} className="text-center flex-fill">
+                  <div
+                    className={`step-circle mx-auto d-flex align-items-center justify-content-center rounded-circle fw-bold ${
+                      isActive
+                        ? 'bg-primary text-white shadow'
+                        : isCompleted
+                        ? 'bg-success text-white'
+                        : 'bg-light text-muted border'
+                    }`}
+                    style={{ width: '44px', height: '44px', transition: 'all .2s' }}
+                  >
+                    {isCompleted ? '✓' : step === 1 ? '💎' : step === 2 ? '📝' : '💳'}
+                  </div>
+                  <small
+                    className={`d-block mt-2 ${
+                      isActive ? 'fw-bold text-primary' : 'text-muted'
+                    }`}
+                  >
+                    {step === 1 ? 'Formule' : step === 2 ? 'Informations' : 'Paiement'}
+                  </small>
                 </div>
-                <small
-                  className={`d-block mt-2 ${
-                    isActive ? 'fw-bold text-primary' : 'text-muted'
-                  }`}
-                >
-                  {step === 1 ? 'Formule' : step === 2 ? 'Informations' : 'Paiement'}
-                </small>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
 
-        <div className="progress" style={{ height: '4px' }}>
-          <div
-            className="progress-bar bg-primary"
-            role="progressbar"
-            style={{ width: `${(currentStep / totalSteps) * 100}%` }}
-            aria-valuenow={(currentStep / totalSteps) * 100}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          />
+          <div className="progress" style={{ height: '6px' }}>
+            <div
+              className="progress-bar bg-primary"
+              role="progressbar"
+              style={{ width: `${(currentStep / totalSteps) * 100}%` }}
+              aria-valuenow={(currentStep / totalSteps) * 100}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            />
+          </div>
         </div>
       </div>
 
       {/* BODY */}
       <div className="card border-0 shadow-sm mb-4">
-        <div className="card-body p-4">
+        <div className="card-body p-4 p-md-5">
           {currentStep === 1 && (
             <Planes
               onSelect={handlePlanSelect}
@@ -562,7 +603,7 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
 
       {/* ALERTS */}
       {error && (
-        <div className="alert alert-danger alert-dismissible fade show" role="alert">
+        <div className="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
           <i className="fas fa-exclamation-circle me-2"></i>
           {error}
           <button
@@ -575,7 +616,7 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
       )}
 
       {success && (
-        <div className="alert alert-success alert-dismissible fade show" role="alert">
+        <div className="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
           <i className="fas fa-check-circle me-2"></i>
           {success}
           <button
@@ -588,7 +629,7 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
       )}
 
       {/* ACTIONS */}
-      <div className="d-flex justify-content-between gap-2">
+      <div className="d-flex justify-content-between align-items-center gap-2 pt-2">
         {currentStep > 1 ? (
           <button
             type="button"
@@ -605,7 +646,7 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
         {currentStep < totalSteps ? (
           <button
             type="button"
-            className="btn btn-primary btn-lg px-4 ms-auto"
+            className="btn btn-primary btn-lg px-4 ms-auto shadow-sm"
             onClick={nextStep}
             disabled={isSubmitting || !validateStep(currentStep)}
           >
@@ -614,7 +655,7 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
         ) : (
           <button
             type="button"
-            className="btn btn-success btn-lg px-4 ms-auto"
+            className="btn btn-success btn-lg px-4 ms-auto shadow-sm"
             onClick={handleSubmit}
             disabled={isSubmitting}
           >
@@ -656,11 +697,13 @@ const StepInformations = ({
   setShowColorPicker,
   defaultLogo,
 }) => {
+  const ccpEnabled = Boolean(formData.paymentMethods?.ccp?.enabled);
+
   return (
     <div>
       {/* INFO PLAN GRATUITO + LOGO POR DEFECTO */}
       {isFreePlan && (
-        <div className="alert alert-info d-flex align-items-center mb-4">
+        <div className="alert alert-info d-flex align-items-center mb-4 border-0 shadow-sm">
           <i className="fas fa-info-circle me-3 fs-4"></i>
           <div>
             <strong>Formule Gratuite</strong>
@@ -672,339 +715,433 @@ const StepInformations = ({
         </div>
       )}
 
-      <div className="row">
+      <div className="row g-4">
         {/* LOGO PREVIEW */}
-        <div className="col-md-4 mb-4">
-          <label className="form-label fw-bold">
-            <i className="fas fa-image me-2 text-primary"></i> Logo de la boutique
-          </label>
+        <div className="col-md-4">
+          <div className="card border bg-light h-100">
+            <div className="card-body d-flex flex-column justify-content-between">
+              <div>
+                <label className="form-label fw-bold mb-3">
+                  <i className="fas fa-image me-2 text-primary"></i> Logo de la boutique
+                </label>
 
-          <div
-            className="border rounded p-3 text-center bg-light"
-            style={{ minHeight: '180px' }}
-          >
-            {isFreePlan ? (
-              <>
-                <img
-                  src={defaultLogo}
-                  alt="Logo par défaut"
-                  className="img-fluid rounded mb-2"
-                  style={{ maxHeight: '120px', objectFit: 'contain' }}
-                />
-                <div className="small text-muted">
-                  Logo par défaut (plan gratuit)
+                <div
+                  className="border rounded p-3 text-center bg-white d-flex flex-column align-items-center justify-content-center"
+                  style={{ minHeight: '185px' }}
+                >
+                  {isFreePlan ? (
+                    <>
+                      <img
+                        src={defaultLogo}
+                        alt="Logo par défaut"
+                        className="img-fluid rounded mb-2"
+                        style={{ maxHeight: '120px', objectFit: 'contain' }}
+                      />
+                      <div className="small text-muted">
+                        Logo par défaut (plan gratuit)
+                      </div>
+                    </>
+                  ) : images.length > 0 ? (
+                    <img
+                      src={images[0].url}
+                      alt="Logo"
+                      className="img-fluid rounded"
+                      style={{ maxHeight: '140px', objectFit: 'contain' }}
+                    />
+                  ) : (
+                    <div className="text-muted py-3">
+                      <i className="fas fa-cloud-upload-alt fa-3x mb-2 d-block text-primary opacity-50"></i>
+                      <span className="small">Aucun logo sélectionné</span>
+                    </div>
+                  )}
                 </div>
-              </>
-            ) : images.length > 0 ? (
-              <img
-                src={images[0].url}
-                alt="Logo"
-                className="img-fluid rounded"
-                style={{ maxHeight: '140px', objectFit: 'contain' }}
-              />
-            ) : (
-              <div className="text-muted py-4">
-                <i className="fas fa-cloud-upload-alt fa-3x mb-2 d-block"></i>
-                Aucun logo
               </div>
-            )}
-          </div>
 
-          {!isFreePlan && (
-            <div className="mt-2">
-              <ImageUploadBoutique
-                images={images}
-                handleChangeImages={handleChangeImages}
-                deleteImages={deleteImages}
-              />
-              {images.length === 0 && (
-                <small className="text-danger d-block mt-1">
-                  Le logo est obligatoire
-                </small>
+              {!isFreePlan && (
+                <div className="mt-3">
+                  <ImageUploadBoutique
+                    images={images}
+                    handleChangeImages={handleChangeImages}
+                    deleteImages={deleteImages}
+                  />
+                  {images.length === 0 && (
+                    <small className="text-danger d-block mt-1">
+                      Le logo est obligatoire
+                    </small>
+                  )}
+                </div>
               )}
             </div>
-          )}
+          </div>
         </div>
 
         {/* CAMPOS PRINCIPALES */}
         <div className="col-md-8">
-          <div className="row">
-            <div className="col-md-6 mb-3">
-              <label className="form-label fw-bold">
-                Nom de la boutique <span className="text-danger">*</span>
-              </label>
-              <input
-                type="text"
-                name="nom_boutique"
-                className="form-control"
-                value={formData.nom_boutique}
-                onChange={handleInputChange}
-                placeholder="Ex: Fashion Store Algérie"
-                required
-              />
-            </div>
+          <div className="card border bg-light h-100">
+            <div className="card-body">
+              <h6 className="fw-bold text-primary mb-3">
+                <i className="fas fa-store me-2"></i> Identité de la boutique
+              </h6>
 
-            <div className="col-md-6 mb-3">
-              <label className="form-label fw-bold">
-                Domaine <span className="text-danger">*</span>
-              </label>
-              <div className="input-group">
-                <input
-                  type="text"
-                  name="domaine_boutique"
-                  className="form-control"
-                  value={formData.domaine_boutique}
-                  onChange={handleInputChange}
-                  placeholder="ma-boutique"
-                  required
-                />
-                <span className="input-group-text">.marketplace.dz</span>
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">
+                    Nom de la boutique <span className="text-danger">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="nom_boutique"
+                    className="form-control bg-white"
+                    value={formData.nom_boutique}
+                    onChange={handleInputChange}
+                    placeholder="Ex: Fashion Store Algérie"
+                    required
+                  />
+                </div>
+
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">
+                    Domaine <span className="text-danger">*</span>
+                  </label>
+                  <div className="input-group">
+                    <input
+                      type="text"
+                      name="domaine_boutique"
+                      className="form-control bg-white"
+                      value={formData.domaine_boutique}
+                      onChange={handleInputChange}
+                      placeholder="ma-boutique"
+                      required
+                    />
+                    <span className="input-group-text">.marketplace.dz</span>
+                  </div>
+                </div>
+
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Slogan</label>
+                  <input
+                    type="text"
+                    name="slogan_boutique"
+                    className="form-control bg-white"
+                    value={formData.slogan_boutique}
+                    onChange={handleInputChange}
+                    placeholder="Ex: La mode à prix discount"
+                  />
+                </div>
+
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Date de début</label>
+                  <input
+                    type="date"
+                    name="date_debut"
+                    className="form-control bg-white"
+                    value={formData.date_debut}
+                    onChange={handleInputChange}
+                  />
+                </div>
+
+                <div className="col-12">
+                  <label className="form-label fw-semibold">
+                    Description <span className="text-danger">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    name="description_boutique"
+                    className="form-control bg-white"
+                    value={formData.description_boutique}
+                    onChange={handleInputChange}
+                    placeholder="Décrivez votre boutique, vos produits, vos services..."
+                    required
+                  />
+                </div>
               </div>
-            </div>
-
-            <div className="col-md-6 mb-3">
-              <label className="form-label fw-bold">Slogan</label>
-              <input
-                type="text"
-                name="slogan_boutique"
-                className="form-control"
-                value={formData.slogan_boutique}
-                onChange={handleInputChange}
-                placeholder="Ex: La mode à prix discount"
-              />
-            </div>
-
-            <div className="col-md-6 mb-3">
-              <label className="form-label fw-bold">Date de début</label>
-              <input
-                type="date"
-                name="date_debut"
-                className="form-control"
-                value={formData.date_debut}
-                onChange={handleInputChange}
-              />
-            </div>
-
-            <div className="col-12 mb-3">
-              <label className="form-label fw-bold">
-                Description <span className="text-danger">*</span>
-              </label>
-              <textarea
-                rows={3}
-                name="description_boutique"
-                className="form-control"
-                value={formData.description_boutique}
-                onChange={handleInputChange}
-                placeholder="Décrivez votre boutique, vos produits, vos services..."
-                required
-              />
             </div>
           </div>
         </div>
 
         {/* COLOR PICKER CON PALETA RÁPIDA */}
-        <div className="col-12 mb-3">
-          <label className="form-label fw-bold">
-            <i className="fas fa-palette me-2 text-primary"></i> Couleur du thème
-          </label>
+        <div className="col-12">
+          <div className="card border bg-light">
+            <div className="card-body">
+              <label className="form-label fw-bold mb-2">
+                <i className="fas fa-palette me-2 text-primary"></i> Couleur du thème
+              </label>
 
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            {/* Preview */}
-            <div
-              className="rounded border shadow-sm"
-              style={{
-                width: '44px',
-                height: '44px',
-                backgroundColor: formData.couleur_theme,
-                border: '2px solid #ddd',
-                cursor: 'pointer',
-              }}
-              onClick={() => setShowColorPicker(!showColorPicker)}
-              title="Choisir une couleur"
-            />
-
-            {/* Hex input */}
-            <input
-              type="text"
-              className="form-control"
-              value={formData.couleur_theme}
-              onChange={(e) => handleColorChange({ hex: e.target.value })}
-              placeholder="#2563eb"
-              style={{ width: '120px' }}
-            />
-
-            {/* Quick palette */}
-            <div className="d-flex gap-1 ms-2">
-              {colorPalette.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  className="btn p-0 border-0 rounded-circle"
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <div
+                  className="rounded border shadow-sm"
                   style={{
-                    width: '28px',
-                    height: '28px',
-                    backgroundColor: color,
-                    outline:
-                      formData.couleur_theme === color ? '2px solid #000' : 'none',
-                    outlineOffset: '2px',
+                    width: '42px',
+                    height: '42px',
+                    backgroundColor: formData.couleur_theme,
+                    border: '2px solid #ddd',
+                    cursor: 'pointer',
                   }}
-                  onClick={() => handleColorChange({ hex: color })}
-                  title={color}
+                  onClick={() => setShowColorPicker(!showColorPicker)}
+                  title="Choisir une couleur"
                 />
-              ))}
-            </div>
 
-            <button
-              type="button"
-              className="btn btn-outline-primary btn-sm ms-2"
-              onClick={() => setShowColorPicker(!showColorPicker)}
-            >
-              <i className="fas fa-paint-brush me-1"></i> Personnaliser
-            </button>
+                <input
+                  type="text"
+                  className="form-control bg-white"
+                  value={formData.couleur_theme}
+                  onChange={(e) => handleColorChange({ hex: e.target.value })}
+                  placeholder="#2563eb"
+                  style={{ width: '125px' }}
+                />
+
+                <div className="d-flex flex-wrap gap-1 ms-md-2">
+                  {colorPalette.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className="btn p-0 border-0 rounded-circle"
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        backgroundColor: color,
+                        outline:
+                          formData.couleur_theme === color ? '2px solid #000' : 'none',
+                        outlineOffset: '2px',
+                      }}
+                      onClick={() => handleColorChange({ hex: color })}
+                      title={color}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-outline-primary btn-sm ms-md-2"
+                  onClick={() => setShowColorPicker(!showColorPicker)}
+                >
+                  <i className="fas fa-paint-brush me-1"></i> Personnaliser
+                </button>
+              </div>
+
+              {showColorPicker && (
+                <div className="position-relative mt-2">
+                  <div
+                    className="position-fixed top-0 start-0 end-0 bottom-0"
+                    style={{ zIndex: 1040 }}
+                    onClick={() => setShowColorPicker(false)}
+                  />
+                  <div className="position-absolute" style={{ zIndex: 1050 }}>
+                    <ChromePicker color={formData.couleur_theme} onChange={handleColorChange} />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* PROPRIÉTAIRE */}
+      <div className="card border bg-light mt-4">
+        <div className="card-body">
+          <h5 className="mb-3 fw-bold">
+            <i className="fas fa-user text-primary me-2"></i> Propriétaire
+          </h5>
+          <div className="row g-3">
+            <div className="col-md-6">
+              <label className="form-label fw-semibold">Nom complet</label>
+              <input
+                type="text"
+                name="proprietaire.nom"
+                className="form-control bg-white"
+                value={formData.proprietaire.nom}
+                onChange={handleInputChange}
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label fw-semibold">Email</label>
+              <input
+                type="email"
+                name="proprietaire.email"
+                className="form-control bg-white"
+                value={formData.proprietaire.email}
+                onChange={handleInputChange}
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label fw-semibold">Téléphone</label>
+              <input
+                type="tel"
+                name="proprietaire.telephone"
+                className="form-control bg-white"
+                value={formData.proprietaire.telephone}
+                onChange={handleInputChange}
+                placeholder="05 XX XX XX XX"
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label fw-semibold">Wilaya</label>
+              <input
+                type="text"
+                name="proprietaire.wilaya"
+                className="form-control bg-white"
+                value={formData.proprietaire.wilaya}
+                onChange={handleInputChange}
+              />
+            </div>
+            <div className="col-12">
+              <label className="form-label fw-semibold">Adresse</label>
+              <input
+                type="text"
+                name="proprietaire.adresse"
+                className="form-control bg-white"
+                value={formData.proprietaire.adresse}
+                onChange={handleInputChange}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* OPCIÓN OPCIONAL: DÓNDE QUIERE RECIBIR PAGOS DE SUS CLIENTES (CCP / BARIDIMOB) */}
+      <div className="card border border-primary-subtle bg-light mt-4">
+        <div className="card-body">
+          <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div>
+              <h6 className="fw-bold mb-1 text-primary">
+                <i className="fas fa-wallet me-2"></i>
+                Réception des paiements de vos clients (Optionnel)
+              </h6>
+              <p className="text-muted small mb-0">
+                Indiquez où vos clients pourront vous envoyer l’argent par CCP ou BaridiMob lors de leurs commandes.
+              </p>
+            </div>
+            <span className="badge bg-secondary-subtle text-dark border">Facultatif</span>
           </div>
 
-          {showColorPicker && (
-            <div className="position-relative mt-2">
-              <div
-                className="position-fixed top-0 start-0 end-0 bottom-0"
-                style={{ zIndex: 1040 }}
-                onClick={() => setShowColorPicker(false)}
-              />
-              <div className="position-absolute" style={{ zIndex: 1050 }}>
-                <ChromePicker color={formData.couleur_theme} onChange={handleColorChange} />
+          <hr className="my-3" />
+
+          <div className="form-check form-switch mb-2">
+            <input
+              className="form-check-input"
+              type="checkbox"
+              role="switch"
+              id="switchBoutiqueCcp"
+              name="paymentMethods.ccp.enabled"
+              checked={ccpEnabled}
+              onChange={handleInputChange}
+            />
+            <label className="form-check-label fw-semibold" htmlFor="switchBoutiqueCcp">
+              Je souhaite recevoir des paiements par CCP / BaridiMob sur ma boutique
+            </label>
+          </div>
+
+          {ccpEnabled && (
+            <div className="row g-3 mt-2 pt-2 border-top">
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">
+                  RIP / Numéro CCP de réception
+                </label>
+                <input
+                  type="text"
+                  name="paymentMethods.ccp.rip"
+                  className="form-control bg-white"
+                  value={formData.paymentMethods?.ccp?.rip || ''}
+                  onChange={handleInputChange}
+                  placeholder="Ex: 00799999000000000000"
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">
+                  Numéro BaridiMob / Téléphone associé (optionnel)
+                </label>
+                <input
+                  type="text"
+                  name="paymentMethods.ccp.baridimob"
+                  className="form-control bg-white"
+                  value={formData.paymentMethods?.ccp?.baridimob || ''}
+                  onChange={handleInputChange}
+                  placeholder="Ex: 0550 00 00 00"
+                />
+              </div>
+
+              <div className="col-12">
+                <label className="form-label small fw-semibold">
+                  Nom du titulaire du compte
+                </label>
+                <input
+                  type="text"
+                  name="paymentMethods.ccp.holderName"
+                  className="form-control bg-white"
+                  value={formData.paymentMethods?.ccp?.holderName || ''}
+                  onChange={handleInputChange}
+                  placeholder="Nom complet affiché au client"
+                />
               </div>
             </div>
           )}
         </div>
       </div>
 
-      <hr className="my-4" />
-      <h5 className="mb-4">
-        <i className="fas fa-user text-primary me-2"></i> Propriétaire
-      </h5>
-      <div className="row">
-        <div className="col-md-6 mb-3">
-          <label className="form-label">Nom complet</label>
-          <input
-            type="text"
-            name="proprietaire.nom"
-            className="form-control"
-            value={formData.proprietaire.nom}
-            onChange={handleInputChange}
-          />
-        </div>
-        <div className="col-md-6 mb-3">
-          <label className="form-label">Email</label>
-          <input
-            type="email"
-            name="proprietaire.email"
-            className="form-control"
-            value={formData.proprietaire.email}
-            onChange={handleInputChange}
-          />
-        </div>
-        <div className="col-md-6 mb-3">
-          <label className="form-label">Téléphone</label>
-          <input
-            type="tel"
-            name="proprietaire.telephone"
-            className="form-control"
-            value={formData.proprietaire.telephone}
-            onChange={handleInputChange}
-            placeholder="05 XX XX XX XX"
-          />
-        </div>
-        <div className="col-md-6 mb-3">
-          <label className="form-label">Wilaya</label>
-          <input
-            type="text"
-            name="proprietaire.wilaya"
-            className="form-control"
-            value={formData.proprietaire.wilaya}
-            onChange={handleInputChange}
-          />
-        </div>
-        <div className="col-12 mb-3">
-          <label className="form-label">Adresse</label>
-          <input
-            type="text"
-            name="proprietaire.adresse"
-            className="form-control"
-            value={formData.proprietaire.adresse}
-            onChange={handleInputChange}
-          />
-        </div>
-      </div>
-
-      <hr className="my-4" />
-      <h5 className="mb-4">
-        <i className="fas fa-share-alt text-primary me-2"></i> Réseaux sociaux
-      </h5>
-      <div className="row">
-        <div className="col-md-6 mb-3">
-          <label className="form-label">
-            <i className="fab fa-facebook text-primary me-1"></i> Facebook
-          </label>
-          <input
-            type="url"
-            name="reseaux_sociaux.facebook"
-            className="form-control"
-            value={formData.reseaux_sociaux.facebook}
-            onChange={handleInputChange}
-            placeholder="https://facebook.com/..."
-          />
-        </div>
-        <div className="col-md-6 mb-3">
-          <label className="form-label">
-            <i className="fab fa-instagram text-danger me-1"></i> Instagram
-          </label>
-          <input
-            type="url"
-            name="reseaux_sociaux.instagram"
-            className="form-control"
-            value={formData.reseaux_sociaux.instagram}
-            onChange={handleInputChange}
-            placeholder="https://instagram.com/..."
-          />
-        </div>
-        <div className="col-md-6 mb-3">
-          <label className="form-label">
-            <i className="fab fa-tiktok me-1"></i> TikTok
-          </label>
-          <input
-            type="url"
-            name="reseaux_sociaux.tiktok"
-            className="form-control"
-            value={formData.reseaux_sociaux.tiktok}
-            onChange={handleInputChange}
-            placeholder="https://tiktok.com/..."
-          />
-        </div>
-        <div className="col-md-6 mb-3">
-          <label className="form-label">
-            <i className="fab fa-whatsapp text-success me-1"></i> WhatsApp
-          </label>
-          <input
-            type="text"
-            name="reseaux_sociaux.whatsapp"
-            className="form-control"
-            value={formData.reseaux_sociaux.whatsapp}
-            onChange={handleInputChange}
-            placeholder="05 XX XX XX XX"
-          />
-        </div>
-        <div className="col-12 mb-3">
-          <label className="form-label">
-            <i className="fas fa-globe me-1"></i> Site web
-          </label>
-          <input
-            type="url"
-            name="reseaux_sociaux.website"
-            className="form-control"
-            value={formData.reseaux_sociaux.website}
-            onChange={handleInputChange}
-            placeholder="https://..."
-          />
+      {/* RÉSEAUX SOCIAUX */}
+      <div className="card border bg-light mt-4">
+        <div className="card-body">
+          <h5 className="mb-3 fw-bold">
+            <i className="fas fa-share-alt text-primary me-2"></i> Réseaux sociaux
+          </h5>
+          <div className="row g-3">
+            <div className="col-md-6">
+              <label className="form-label fw-semibold">Facebook</label>
+              <input
+                type="text"
+                name="reseaux_sociaux.facebook"
+                className="form-control bg-white"
+                value={formData.reseaux_sociaux?.facebook || ''}
+                onChange={handleInputChange}
+                placeholder="https://facebook.com/..."
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label fw-semibold">Instagram</label>
+              <input
+                type="text"
+                name="reseaux_sociaux.instagram"
+                className="form-control bg-white"
+                value={formData.reseaux_sociaux?.instagram || ''}
+                onChange={handleInputChange}
+                placeholder="https://instagram.com/..."
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label fw-semibold">TikTok</label>
+              <input
+                type="text"
+                name="reseaux_sociaux.tiktok"
+                className="form-control bg-white"
+                value={formData.reseaux_sociaux?.tiktok || ''}
+                onChange={handleInputChange}
+                placeholder="https://tiktok.com/@..."
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label fw-semibold">WhatsApp</label>
+              <input
+                type="text"
+                name="reseaux_sociaux.whatsapp"
+                className="form-control bg-white"
+                value={formData.reseaux_sociaux?.whatsapp || ''}
+                onChange={handleInputChange}
+                placeholder="05 XX XX XX XX"
+              />
+            </div>
+            <div className="col-12">
+              <label className="form-label fw-semibold">Site web</label>
+              <input
+                type="text"
+                name="reseaux_sociaux.website"
+                className="form-control bg-white"
+                value={formData.reseaux_sociaux?.website || ''}
+                onChange={handleInputChange}
+                placeholder="https://..."
+              />
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1023,149 +1160,89 @@ const StepPaiement = ({
 }) => {
   return (
     <div>
-      <h4 className="mb-4">
-        <i className="fas fa-credit-card me-2 text-primary"></i> Paiement de votre
-        boutique
-      </h4>
-
-      {/* RESUMEN */}
-      <div className="card mb-4 border-0 bg-light">
+      <div className="card border bg-light mb-4">
         <div className="card-body">
-          <div className="row mb-3">
-            <div className="col-md-6">
-              <div className="text-muted small">Transaction #</div>
-              <div className="h5">{transactionId}</div>
+          <h5 className="fw-bold mb-3">
+            <i className="fas fa-receipt text-primary me-2"></i> Récapitulatif de votre formule
+          </h5>
+          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+              <div className="fw-semibold">{selectedPlan?.label || formData.plan}</div>
+              <small className="text-muted">Référence : {transactionId}</small>
             </div>
-            <div className="col-md-6 text-md-end">
-              <div className="text-muted small">Date</div>
-              <div className="h5">{new Date().toLocaleDateString('fr-FR')}</div>
+            <div className="fs-5 fw-bold text-primary">
+              {Number(formData.montant_ttc || 0).toLocaleString()} DA
             </div>
-          </div>
-
-          <div className="table-responsive">
-            <table className="table table-bordered mb-0">
-              <thead className="table-light">
-                <tr>
-                  <th>Désignation</th>
-                  <th className="text-end">Montant</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>
-                    <span className="fw-bold">
-                      {formData.nom_boutique || 'Boutique'}
-                    </span>
-                    <br />
-                    <small className="text-muted">
-                      Pack {selectedPlan?.planData?.name} -{' '}
-                      {selectedPlan?.dureeData?.name}
-                    </small>
-                  </td>
-                  <td className="fw-bold text-primary text-end">
-                    {selectedPlan?.montant?.toLocaleString()} DA
-                  </td>
-                </tr>
-              </tbody>
-              <tfoot className="table-secondary">
-                <tr>
-                  <td className="text-end fw-bold">Total TTC</td>
-                  <td className="fw-bold text-primary text-end">
-                    {selectedPlan?.montant?.toLocaleString()} DA
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
           </div>
         </div>
       </div>
 
-      <div className="row">
-        {/* INFO CLIENTE */}
-        <div className="col-md-6 mb-3">
-          <div className="card h-100 border-0 shadow-sm">
-            <div className="card-body">
-              <h5 className="mb-4">
-                <i className="fas fa-user-circle me-2 text-primary"></i>{' '}
-                Informations client
-              </h5>
-              <div className="mb-4">
-                <label className="form-label fw-bold">Nom complet</label>
+      <h6 className="fw-bold mb-3">Choisissez un mode de paiement</h6>
+      <div className="row g-3 mb-4">
+        {methodesPaiement.map((m) => (
+          <div key={m.value} className="col-md-6">
+            <label
+              className={`card h-100 cursor-pointer ${
+                formData.methode_paiement === m.value ? 'border-primary bg-primary-subtle' : 'border'
+              }`}
+              style={{ cursor: 'pointer' }}
+            >
+              <div className="card-body d-flex align-items-start gap-2">
                 <input
-                  type="text"
-                  name="client_nom"
-                  className="form-control"
-                  value={formData.client_nom || ''}
-                  onChange={handleInputChange}
-                  placeholder="Entrez votre nom complet"
-                  required
-                />
-              </div>
-              <div className="mb-3">
-                <label className="form-label fw-bold">Téléphone</label>
-                <input
-                  type="tel"
-                  name="client_telephone"
-                  className="form-control"
-                  value={formData.client_telephone || ''}
-                  onChange={handleInputChange}
-                  placeholder="05 XX XX XX XX"
-                  required
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* MÉTHODE PAIEMENT */}
-        <div className="col-md-6 mb-3">
-          <div className="card h-100 border-0 shadow-sm">
-            <div className="card-body">
-              <h5 className="mb-4">
-                <i className="fas fa-credit-card me-2 text-primary"></i> Méthode de
-                paiement
-              </h5>
-
-              <div className="mb-4">
-                <select
+                  type="radio"
                   name="methode_paiement"
-                  className="form-select form-select-lg"
-                  value={formData.methode_paiement || ''}
+                  value={m.value}
+                  checked={formData.methode_paiement === m.value}
                   onChange={handleInputChange}
-                  required
-                >
-                  <option value="">Choisissez une méthode</option>
-                  {methodesPaiement.map((methode) => (
-                    <option key={methode.value} value={methode.value}>
-                      {methode.label} — {methode.description}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-check mb-4">
-                <input
-                  type="checkbox"
-                  name="accepte_conditions"
-                  id="accepte_conditions"
-                  className="form-check-input"
-                  checked={formData.accepte_conditions || false}
-                  onChange={handleInputChange}
-                  required
+                  className="form-check-input mt-1"
                 />
-                <label className="form-check-label" htmlFor="accepte_conditions">
-                  <strong>J'accepte les conditions générales</strong>
-                  <span className="text-danger"> *</span>
-                </label>
+                <div>
+                  <div className="fw-bold">{m.label}</div>
+                  <small className="text-muted">{m.description}</small>
+                </div>
               </div>
-
-              <div className="alert alert-info mb-0">
-                <i className="fas fa-info-circle me-2"></i>
-                Après paiement, votre boutique sera activée sous 24-48h.
-              </div>
-            </div>
+            </label>
           </div>
+        ))}
+      </div>
+
+      <div className="row g-3 mb-3">
+        <div className="col-md-6">
+          <label className="form-label fw-semibold">Nom du client *</label>
+          <input
+            type="text"
+            name="client_nom"
+            className="form-control"
+            value={formData.client_nom}
+            onChange={handleInputChange}
+            required
+          />
         </div>
+        <div className="col-md-6">
+          <label className="form-label fw-semibold">Téléphone *</label>
+          <input
+            type="tel"
+            name="client_telephone"
+            className="form-control"
+            value={formData.client_telephone}
+            onChange={handleInputChange}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="form-check">
+        <input
+          type="checkbox"
+          id="accepteConditions"
+          name="accepte_conditions"
+          className="form-check-input"
+          checked={Boolean(formData.accepte_conditions)}
+          onChange={handleInputChange}
+        />
+        <label className="form-check-label small" htmlFor="accepteConditions">
+          J’accepte les conditions générales d’utilisation de la plateforme
+        </label>
       </div>
     </div>
   );

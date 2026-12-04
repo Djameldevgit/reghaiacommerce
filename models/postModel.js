@@ -2,146 +2,159 @@ const mongoose = require("mongoose");
 
 const postSchema = new mongoose.Schema(
   {
-    // 👤 Autor
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "user",
       required: true,
       index: true
-    },
+    }, // Autor del anuncio particular (sin carrito; usa teléfono, WhatsApp o chat)
 
-    // ❌ ELIMINAR boutique - ya no se usa aquí
-    // boutique: { ... }  ← ELIMINAR ESTE CAMPO
-
-    // 🗂️ Categorías
     categorie: {
       type: String,
       required: true,
       trim: true,
       index: true
-    },
+    }, // Categoría en texto/slug del anuncio particular
 
     subCategory: {
       type: String,
       required: true,
       trim: true,
       index: true
-    },
+    }, // Subcategoría del anuncio particular
 
     articleType: {
       type: String,
       trim: true,
       index: true
-    },
+    }, // Tipo específico de artículo publicado
 
-    // 🔑 Categoría real
     category: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Category",
       required: true,
       index: true
-    },
+    }, // Referencia real a la categoría para filtros y reglas de publicación
 
-    // ❤️ Interacciones
-    likes: [{ type: mongoose.Types.ObjectId, ref: "user" }],
-    comments: [{ type: mongoose.Types.ObjectId, ref: "comment" }],
+    likes: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "user"
+    }], // Usuarios que dieron like al anuncio
 
-    // 🧾 Info
+    comments: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "comment"
+    }], // Comentarios en el anuncio
+
     title: {
       type: String,
       required: true,
       trim: true,
       minlength: 3,
       maxlength: 150
-    },
+    }, // Título del anuncio particular
 
     description: {
       type: String,
       trim: true,
       maxlength: 3000
-    },
+    }, // Descripción detallada del artículo, inmueble o vehículo
 
     price: {
       type: Number,
       default: 0,
       min: 0,
       max: 1000000000
-    },
+    }, // Precio orientativo o de venta en DZD
 
-    etat: String,
+    etat: String, // Estado del artículo (ej. neuf, occasion)
 
-    // 📍 Localización
     wilaya: {
       type: String,
       index: true
-    },
-    commune: String,
-    address: String,
+    }, // Wilaya donde se encuentra el artículo o bien
 
-    // 📞 Contacto
-    phone: String,
+    commune: String, // Comuna o localidad cercana
+
+    address: String, // Dirección o punto de referencia aproximado
+
+    phone: String, // Teléfono de contacto directo del vendedor particular
+
     email: {
       type: String,
       lowercase: true
-    },
+    }, // Correo de contacto opcional
 
-    // 🧩 Datos dinámicos
     categorySpecificData: {
       type: mongoose.Schema.Types.Mixed,
       default: {}
-    },
+    }, // Campos dinámicos según categoría (ej. metros cuadrados, año de coche, kilometraje)
 
-    // 🖼️ Imágenes
     images: [
       {
         url: String,
         public_id: String
       }
-    ],
+    ], // Imágenes del anuncio en Cloudinary
 
-    // 📊 Stats
     views: {
       type: Number,
       default: 0
-    },
+    }, // Contador de visualizaciones del anuncio
 
     score: {
       type: Number,
       default: 0,
       index: true
-    },
+    }, // Puntuación calculada para ordenar anuncios relevantes o populares
 
     lastInteractionAt: {
       type: Date,
       default: Date.now,
       index: true
-    },
+    }, // Última interacción o subida para ordenar frescura
 
-    // 🔗 SEO
+    expiresAt: {
+      type: Date,
+      default: null,
+      index: true
+    }, // Fecha de caducidad opcional del anuncio; el Cron Job puede archivar o avisar al vencer
+
+    isPromoted: {
+      type: Boolean,
+      default: false,
+      index: true
+    }, // Indica si el post tiene destacado/publicidad activa pagada vía Chargily
+
+    promotedUntil: {
+      type: Date,
+      default: null,
+      index: true
+    }, // Fecha en que termina el destacado del post; el Cron Job lo desactiva automáticamente
+
     slug: {
       type: String,
       unique: true,
       index: true
-    },
-      pendiente: {
+    }, // URL amigable para compartir y posicionar el anuncio
+
+    pendiente: {
       type: Boolean,
       default: true,
       index: true
-    },
+    }, // Indica si el anuncio está pendiente de aprobación por moderación/admin
 
-    // 🔒 Estado
     isActive: {
       type: Boolean,
       default: true,
       index: true
-    }
+    } // Indica si el post está visible y activo en la plataforma
   },
   {
     timestamps: true
   }
 );
 
-// 🧠 MÉTODO SCORE
 postSchema.methods.calculateScore = function () {
   const views = this.views || 0;
   const likes = this.likes.length || 0;
@@ -149,38 +162,15 @@ postSchema.methods.calculateScore = function () {
   return (likes * 3) + (views * 0.5) - freshness;
 };
 
-// ============================================
-// 🔥 ÍNDICES OPTIMIZADOS (sin referencia a boutique)
-// ============================================
-
-// 1️⃣ Índice principal para filtrar posts aprobados
 postSchema.index({ pendiente: 1, isActive: 1, createdAt: -1 });
-
-// 2️⃣ Para la página principal - posts recientes aprobados
 postSchema.index({ pendiente: 1, createdAt: -1 });
-
-// 3️⃣ Para filtrar por categoría + aprobación
 postSchema.index({ category: 1, pendiente: 1, createdAt: -1 });
-
-// 4️⃣ Para filtrar por usuario + aprobación
 postSchema.index({ user: 1, pendiente: 1, createdAt: -1 });
-
-// 5️⃣ Para admin - ver posts pendientes
 postSchema.index({ pendiente: 1, createdAt: -1 });
-
-// 6️⃣ Para búsquedas con múltiples filtros
 postSchema.index({ category: 1, wilaya: 1, pendiente: 1 });
-
-// 7️⃣ Para ordenar por score (posts populares)
 postSchema.index({ pendiente: 1, score: -1 });
-
-// 8️⃣ Para filtros de precio + aprobación
 postSchema.index({ pendiente: 1, price: 1, category: 1 });
-
-// 9️⃣ Para búsqueda por texto
 postSchema.index({ title: "text", description: "text", categorie: "text", subCategory: "text" });
-
-// 🔟 Índices existentes útiles
 postSchema.index({ category: 1, createdAt: -1 });
 postSchema.index({ wilaya: 1, category: 1 });
 postSchema.index({ categorie: 1, subCategory: 1 });

@@ -33,7 +33,7 @@ import boutique from './boutiqueReducer'
 import boutiqueAprove from './boutiqueAproveReducer'
 import boutiqueProduct from './boutiqueProductReducer'  // 🔥 SOLO UNA VEZ
 import productAprove from './boutiqueProductAproveReducer'; // 🔥 NUEVO reducer
-
+import cart from './cartReducer'
  
 import filter from './filterReducer.'
 import carousel from './carouselReducer'
@@ -63,7 +63,7 @@ export default combineReducers({
     languageReducer,
     roleReducer,
     homeUsers,
- 
+ cart,
     usersActionReducer,
     ProvaReducer,
     reportReducer,

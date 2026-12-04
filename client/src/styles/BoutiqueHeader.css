@@ -1,623 +1,586 @@
 /* ═══════════════════════════════════════════════════════════
-   BoutiqueHeader.css  — Versión mejorada (marketplace MERN)
-   ─────────────────────────────────────────────────────────── */
+   BoutiqueHeader.css — para el componente ORIGINAL (sin cambios en el JSX)
+   Hero compacto: fondo (imagen o color) con todo centrado dentro
+   logo en círculo → nombre → slogan → categoría/rating → acciones
+   Después: barra de métricas.  Mobile-first (Android → PC).
+   ═══════════════════════════════════════════════════════════ */
 
-   @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=DM+Sans:wght@400;500;600;700&display=swap');
+   @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
 
-   :root {
-     --theme-color:       #2563eb;
-     --theme-color-dark:  #1e40af;
-     --theme-color-light: #dbeafe;
-     --bh-radius:         16px;
-     --bh-transition:     all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-     --font-display:      'Playfair Display', Georgia, serif;
-     --font-body:         'DM Sans', 'Segoe UI', sans-serif;
-   }
+   :root { --theme-color: #2563eb; }
    
-   /* ─── Base ─────────────────────────────────────────────────── */
+   /* ─── Variables y base ─────────────────────────────────────── */
    .bh-container {
+     --bh-ink: #111827;
+     --bh-muted: #6b7280;
+     --bh-line: #e8ecf1;
+     --bh-tint: #eff4ff;                                            /* fallback */
+     --bh-tint: color-mix(in srgb, var(--theme-color) 10%, #fff);   /* tono suave de la tienda */
+     --bh-font-display: 'Playfair Display', Georgia, serif;
+     --bh-font-body: 'DM Sans', 'Segoe UI', sans-serif;
+     --bh-ease: cubic-bezier(0.4, 0, 0.2, 1);
+   
+     --bh-logo: 88px;
+     --bh-gutter: 16px;
+   
      position: relative;
      width: 100%;
      background: #fff;
-     font-family: var(--font-body);
+     font-family: var(--bh-font-body);
+     color: var(--bh-ink);
+   }
+   @media (min-width: 768px)  { .bh-container { --bh-logo: 104px; --bh-gutter: 36px; } }
+   @media (min-width: 1200px) { .bh-container { --bh-gutter: 52px; } }
+   
+   /* Foco visible y movimiento reducido */
+   .bh-container :is(button, a, .dropdown-item):focus-visible {
+     outline: 2px solid var(--theme-color);
+     outline-offset: 2px;
+   }
+   @media (prefers-reduced-motion: reduce) {
+     .bh-container * { transition: none !important; animation: none !important; }
    }
    
-   /* ══════════════════════════════════════════════════════════════
-      HERO  —  carousel con border-radius + altura reducida 10 px
-      ══════════════════════════════════════════════════════════════ */
+   /* ═══════════════════════════════════════════════════════════
+      1 · HERO
+      (sin overflow:hidden: los menús no se cortan;
+       z-index 3: sus menús quedan por encima de la barra)
+      ═══════════════════════════════════════════════════════════ */
    .bh-hero {
      position: relative;
-     min-height: 310px;           /* -10px respecto al original */
+     z-index: 3;
+     min-height: 300px;
      display: flex;
      flex-direction: column;
-     justify-content: flex-end;
-     overflow: hidden;
+     justify-content: center;
+     background-color: var(--theme-color);
      background-size: cover;
      background-position: center;
      background-repeat: no-repeat;
-     transition: background-image 0.6s ease-in-out;
-     border-radius: 0 0 var(--bh-radius) var(--bh-radius);  /* border-radius inferior */
+     color: #fff;
+   }
+   @media (min-width: 768px) {
+     .bh-hero { min-height: 320px; border-radius: 0 0 24px 24px; }
    }
    
-   @media (min-width: 768px)  { .bh-hero { min-height: 390px; } }   /* -10px */
-   @media (min-width: 1024px) { .bh-hero { min-height: 440px; } }   /* -10px */
-   @media (max-width: 576px)  { .bh-hero { min-height: 270px; } }   /* -10px */
-   
-   /* Overlay más suave → imágenes más naturales, menos opacas */
+   /* Capa oscura: contraste de los textos con cualquier imagen */
    .bh-overlay {
      position: absolute;
      inset: 0;
-     background: linear-gradient(
-       to bottom,
-       rgba(0,0,0,0.08) 0%,
-       rgba(0,0,0,0.28) 45%,
-       rgba(0,0,0,0.62) 100%
-     );
      z-index: 1;
-     pointer-events: none;
      border-radius: inherit;
+     pointer-events: none;
+     background: linear-gradient(to bottom, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.6) 100%);
    }
    
-   /* Boutique inactiva */
-   .bh-hero--inactive { filter: grayscale(55%); opacity: 0.88; }
+   /* Tienda inactiva: escala de grises solo sobre el fondo */
+   .bh-hero--inactive::after {
+     content: '';
+     position: absolute;
+     inset: 0;
+     z-index: 1;
+     border-radius: inherit;
+     pointer-events: none;
+     -webkit-backdrop-filter: grayscale(1);
+     backdrop-filter: grayscale(1);
+   }
    
-   /* ─── Cuerpo del hero ─────────────────────────────────────── */
+   /* ─── Cuerpo: todo centrado ────────────────────────────────── */
    .bh-hero-body {
      position: relative;
      z-index: 2;
      width: 100%;
-     padding: 0 22px 24px;
+     max-width: 720px;
+     margin: 0 auto;
+     padding: 30px var(--bh-gutter) 24px;
      display: flex;
      flex-direction: column;
+     align-items: center;
      gap: 10px;
-     color: #fff;
-     align-items: center;          /* ← centra todo horizontalmente */
      text-align: center;
    }
+   @media (min-width: 768px) {
+     .bh-hero-body { padding-top: 25px; padding-bottom: 22px; }
+   }
    
-   @media (min-width: 768px) { .bh-hero-body { padding: 0 36px 30px; gap: 12px; } }
-   @media (min-width: 1200px){ .bh-hero-body { padding: 0 52px 36px; } }
-   
-   /* ─── Sistema de filas ────────────────────────────────────── */
    .bh-row {
+     width: 100%;
      display: flex;
      align-items: center;
-     width: 100%;
-     justify-content: center;      /* centra los hijos */
+     justify-content: center;
    }
    
-   /* ══════════════════════════════════════════════════════════════
-      FILA 1 — Logo  +  Nombre
-      ══════════════════════════════════════════════════════════════ */
+   /* ═══════════════════════════════════════════════════════════
+      FILA 1 · Logo (centro) + Nombre (debajo)
+      ═══════════════════════════════════════════════════════════ */
    .bh-row--name {
-     gap: 16px;
-     flex-direction: column;       /* logo arriba, nombre abajo en mobile */
-     align-items: center;
+     flex-direction: column;   /* logo arriba, nombre abajo, siempre */
+     gap: 12px;
    }
    
-   @media (min-width: 600px) {
-     .bh-row--name { flex-direction: row; justify-content: center; }
-   }
-   
-   /* ── Logo mejorado con anillo exterior ──────────────────────── */
    .bh-logo {
      flex-shrink: 0;
-     width: 90px;
-     height: 90px;
+     width: var(--bh-logo);
+     height: var(--bh-logo);
      border-radius: 50%;
-     overflow: hidden;
-     /* anillo doble: blanco interior + tono temático exterior */
-     border: 3px solid #ffffff;
-     outline: 3.5px solid rgba(255,255,255,0.45);
-     outline-offset: 3px;
+     border: 4px solid #fff;
      background: #fff;
+     overflow: hidden;
      box-shadow:
-       0 0 0 6px rgba(255,255,255,0.18),
-       0 8px 24px rgba(0,0,0,0.35);
-     transition: var(--bh-transition);
+       0 0 0 6px rgba(255, 255, 255, 0.28),   /* halo exterior */
+       0 10px 28px rgba(0, 0, 0, 0.4);
    }
+   .bh-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
    
-   .bh-logo:hover { transform: scale(1.06); box-shadow: 0 0 0 8px rgba(255,255,255,0.25), 0 12px 32px rgba(0,0,0,0.4); }
-   
-   .bh-logo img { width: 100%; height: 100%; object-fit: cover; }
-   
-   @media (min-width: 768px) { .bh-logo { width: 100px; height: 100px; } }
-   
-   /* ── Bloque de nombre ───────────────────────────────────────── */
    .bh-name-block {
-     display: flex;
-     flex-direction: column;
-     align-items: center;
-     gap: 6px;
      min-width: 0;
-   }
-   
-   @media (min-width: 600px) { .bh-name-block { align-items: flex-start; } }
-   
-   /* ── Título  —  tipografía de display + mayúsculas ──────────── */
-   .bh-title {
-     font-family: var(--font-display);
-     font-size: clamp(1.5rem, 6vw, 2.5rem);
-     font-weight: 800;
-     margin: 0;
-     letter-spacing: 0.03em;
-     text-transform: uppercase;
-     text-shadow:
-       0 2px 4px rgba(0,0,0,0.4),
-       0 4px 12px rgba(0,0,0,0.25);
-     white-space: nowrap;
-     overflow: hidden;
-     text-overflow: ellipsis;
      max-width: 100%;
-     /* sutil degradado en el texto */
-     background: linear-gradient(135deg, #ffffff 55%, rgba(255,255,255,0.78));
-     -webkit-background-clip: text;
-     -webkit-text-fill-color: transparent;
-     background-clip: text;
-   }
-   
-   /* Badges */
-   .bh-verified {
-     background: linear-gradient(135deg, #059669, #10b981);
-     border-radius: 50px;
-     padding: 4px 11px;
-     font-size: 0.72rem;
-     font-weight: 700;
-     letter-spacing: 0.04em;
-     text-transform: uppercase;
-     display: inline-flex;
+     display: flex;
+     flex-wrap: wrap;
      align-items: center;
-     gap: 5px;
-     flex-shrink: 0;
-     box-shadow: 0 2px 8px rgba(16,185,129,0.35);
+     justify-content: center;
+     gap: 6px 10px;
    }
    
-   .bh-inactive-badge {
-     background: rgba(107,114,128,0.85);
-     border-radius: 50px;
-     padding: 4px 11px;
-     font-size: 0.72rem;
-     font-weight: 600;
-     display: inline-flex;
-     align-items: center;
-     gap: 5px;
-   }
-   
-   /* ══════════════════════════════════════════════════════════════
-      FILA 2 — Slogan
-      ══════════════════════════════════════════════════════════════ */
-   .bh-row--slogan { justify-content: center; }
-   
-   .bh-slogan {
+   .bh-title {
      margin: 0;
-     font-family: var(--font-body);
-     font-size: clamp(0.85rem, 3.8vw, 1.08rem);
-     font-weight: 500;
-     font-style: italic;
-     opacity: 0.93;
-     text-shadow: 0 1px 4px rgba(0,0,0,0.3);
-     white-space: nowrap;
+     font-family: var(--bh-font-display);
+     font-size: clamp(1.5rem, 5.5vw, 2.4rem);
+     font-weight: 800;
+     line-height: 1.12;
+     letter-spacing: -0.01em;
+     color: #fff;
+     text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+     overflow-wrap: anywhere;
+     display: -webkit-box;
+     -webkit-line-clamp: 2;           /* máx. 2 líneas */
+     -webkit-box-orient: vertical;
      overflow: hidden;
-     text-overflow: ellipsis;
-     max-width: 90%;
-     letter-spacing: 0.02em;
    }
    
-   /* ══════════════════════════════════════════════════════════════
-      FILA 3 — Categoría + Rating
-      ══════════════════════════════════════════════════════════════ */
-   .bh-row--category { gap: 10px; flex-wrap: wrap; justify-content: center; }
-   
-   .bh-category-badge {
-     background: rgba(255,255,255,0.18);
-     backdrop-filter: blur(8px);
-     border-radius: 50px;
-     padding: 5px 14px;
+   /* Insignias (react-bootstrap Badge → !important para ganar a .bg-primary) */
+   .bh-hero .bh-verified,
+   .bh-hero .bh-inactive-badge {
+     display: inline-flex;
+     align-items: center;
+     gap: 5px;
+     padding: 4px 10px;
+     border-radius: 99px;
+     color: #fff !important;
      font-size: 0.73rem;
      font-weight: 700;
-     letter-spacing: 0.06em;
-     text-transform: uppercase;
+     white-space: nowrap;
+   }
+   .bh-hero .bh-verified       { background: rgba(5, 150, 105, 0.95) !important; }
+   .bh-hero .bh-inactive-badge { background: rgba(71, 85, 105, 0.92) !important; }
+   
+   /* ═══════════════════════════════════════════════════════════
+      FILA 2 · Slogan
+      ═══════════════════════════════════════════════════════════ */
+   .bh-slogan {
+     margin: 0;
+     max-width: 52ch;
+     font-size: clamp(0.92rem, 2.6vw, 1.08rem);
+     line-height: 1.45;
+     color: rgba(255, 255, 255, 0.96);
+     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+     display: -webkit-box;
+     -webkit-line-clamp: 2;
+     -webkit-box-orient: vertical;
+     overflow: hidden;
+   }
+   
+   /* ═══════════════════════════════════════════════════════════
+      FILA 3 · Categoría + Rating
+      ═══════════════════════════════════════════════════════════ */
+   .bh-row--category { flex-wrap: wrap; gap: 8px 14px; }
+   
+   .bh-hero .bh-category-badge {
      display: inline-flex;
      align-items: center;
-     gap: 6px;
-     border: 1px solid rgba(255,255,255,0.3);
+     padding: 5px 13px;
+     border-radius: 99px;
+     border: 1px solid rgba(255, 255, 255, 0.38);
+     background: rgba(255, 255, 255, 0.18) !important;
+     -webkit-backdrop-filter: blur(8px);
+     backdrop-filter: blur(8px);
+     color: #fff !important;
+     font-size: 0.82rem;
+     font-weight: 600;
    }
    
-   .bh-rating { display: flex; align-items: center; gap: 6px; }
-   .bh-rating-stars { display: flex; gap: 3px; }
-   .bh-rating-count { font-size: 0.72rem; opacity: 0.85; }
+   .bh-rating { display: inline-flex; align-items: center; gap: 8px; }
+   .boutique-rating-stars,
+   .bh-rating-stars { display: inline-flex; align-items: center; gap: 2px; }
+   .bh-hero .boutique-rating-stars .text-secondary { color: rgba(255, 255, 255, 0.65) !important; }
+   .bh-rating-count {
+     font-size: 0.82rem;
+     font-weight: 600;
+     color: #fff;
+     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+   }
    
-   /* ══════════════════════════════════════════════════════════════
-      FILA 4 — Productos · Seguir · Share · ⋯
-      ══════════════════════════════════════════════════════════════ */
+   /* ═══════════════════════════════════════════════════════════
+      FILA 4 · Productos · Seguir · Compartir · ⋯   (centrada)
+      ═══════════════════════════════════════════════════════════ */
    .bh-row--actions {
-     justify-content: center;
      flex-wrap: nowrap;
      gap: 10px;
-     margin-top: 6px;
+     margin-top: 4px;
    }
-   
-   .bh-row-left {
-     display: flex;
-     align-items: center;
-     gap: 8px;
-     flex-shrink: 1;
-     min-width: 0;
-     flex-wrap: nowrap;
-   }
-   
+   .bh-row-left,
    .bh-row-right {
      display: flex;
      align-items: center;
      gap: 8px;
-     flex-shrink: 0;
+     min-width: 0;
    }
+   .bh-row-right { flex-shrink: 0; }
    
-   /* Pill productos */
+   /* Pill de productos (cristal) */
    .bh-stat-pill {
      display: inline-flex;
      align-items: center;
      gap: 6px;
-     background: rgba(0,0,0,0.30);
-     backdrop-filter: blur(10px);
-     border: 1px solid rgba(255,255,255,0.22);
-     border-radius: 50px;
-     padding: 6px 14px;
+     height: 42px;
+     padding: 0 14px;
+     border-radius: 99px;
+     border: 1px solid rgba(255, 255, 255, 0.38);
+     background: rgba(255, 255, 255, 0.18);
+     -webkit-backdrop-filter: blur(8px);
+     backdrop-filter: blur(8px);
      color: #fff;
-     font-size: 0.80rem;
+     font-size: 0.85rem;
      white-space: nowrap;
    }
+   .bh-stat-value { font-weight: 800; }
+   .bh-stat-label { opacity: 0.9; font-size: 0.8rem; }
    
-   .bh-stat-value { font-weight: 800; font-size: 0.88rem; }
-   .bh-stat-label { opacity: 0.80; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
-   
-   /* Botón Seguir */
+   /* Botón Seguir: blanco, resalta sobre el fondo */
    .bh-btn-follow {
      display: inline-flex;
      align-items: center;
-     gap: 7px;
-     padding: 7px 16px;
-     border-radius: 50px;
-     border: 2px solid rgba(255,255,255,0.80);
-     background: rgba(255,255,255,0.15);
-     backdrop-filter: blur(10px);
-     color: #fff;
-     font-size: 0.83rem;
+     justify-content: center;
+     gap: 8px;
+     height: 42px;
+     padding: 0 18px;
+     border-radius: 99px;
+     border: 2px solid #fff;
+     background: #fff;
+     color: var(--bh-ink);
+     font-size: 0.9rem;
      font-weight: 700;
-     letter-spacing: 0.03em;
-     text-transform: uppercase;
-     cursor: pointer;
-     transition: var(--bh-transition);
      white-space: nowrap;
+     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+     transition: transform 0.15s var(--bh-ease), background 0.2s var(--bh-ease);
    }
-   
-   .bh-btn-follow:hover:not(:disabled) {
-     background: rgba(255,255,255,0.30);
-     transform: translateY(-2px);
-     box-shadow: 0 4px 14px rgba(0,0,0,0.25);
-   }
-   
-   .bh-btn-follow--active {
-     background: rgba(255,255,255,0.94);
-     color: var(--theme-color-dark);
-     border-color: transparent;
-     box-shadow: 0 4px 16px rgba(37,99,235,0.25);
-   }
-   
-   .bh-btn-follow--active:hover:not(:disabled) { background: #fff; }
+   .bh-btn-follow svg { color: var(--theme-color); }
+   .bh-btn-follow:hover:not(:disabled) { transform: translateY(-1px); }
+   .bh-btn-follow:disabled { opacity: 0.75; }
    
    .bh-btn-count {
-     background: rgba(255,255,255,0.22);
-     padding: 1px 7px;
-     border-radius: 20px;
-     font-size: 0.70rem;
+     padding: 1px 8px;
+     border-radius: 99px;
+     background: rgba(17, 24, 39, 0.08);
+     font-size: 0.75rem;
      font-weight: 800;
    }
    
-   .bh-btn-follow--active .bh-btn-count {
-     background: rgba(37,99,235,0.12);
-     color: var(--theme-color-dark);
-   }
-   
-   /* Botones icono (hero) */
-   .bh-icon-btn {
-     width: 38px;
-     height: 38px;
-     border-radius: 50%;
-     border: 2px solid rgba(255,255,255,0.65);
-     background: rgba(255,255,255,0.15);
-     backdrop-filter: blur(10px);
+   /* Siguiendo: cristal con borde blanco */
+   .bh-btn-follow--active {
+     background: rgba(255, 255, 255, 0.18);
+     border-color: rgba(255, 255, 255, 0.75);
      color: #fff;
-     display: inline-flex;
-     align-items: center;
-     justify-content: center;
-     cursor: pointer;
+     box-shadow: none;
+     -webkit-backdrop-filter: blur(8px);
+     backdrop-filter: blur(8px);
+   }
+   .bh-btn-follow--active svg { color: #fff; }
+   .bh-btn-follow--active .bh-btn-count { background: rgba(255, 255, 255, 0.22); }
+   
+   /* Botones icono (compartir, ⋯): cristal en el hero */
+   .bh-icon-btn {
+     width: 42px;
+     height: 42px;
      padding: 0;
-     transition: var(--bh-transition);
+     display: inline-grid;
+     place-items: center;
+     border-radius: 50%;
+     border: 1.5px solid rgba(255, 255, 255, 0.7);
+     background: rgba(255, 255, 255, 0.18);
+     -webkit-backdrop-filter: blur(8px);
+     backdrop-filter: blur(8px);
+     color: #fff;
+     transition: background 0.2s var(--bh-ease), border-color 0.2s var(--bh-ease);
    }
-   
    .bh-icon-btn::after { display: none !important; }
-   .bh-icon-btn:hover { background: rgba(255,255,255,0.32); transform: scale(1.08); }
+   .bh-icon-btn:hover,
+   .bh-icon-btn:focus,
+   .bh-icon-btn.show { background: rgba(255, 255, 255, 0.32); border-color: #fff; color: #fff; }
    
-   /* Variante oscura (barra inferior) */
+   /* Variante clara (barra inferior) */
    .bh-icon-btn--dark {
-     border: 1.5px solid #e5e7eb;
+     border: 1.5px solid var(--bh-line);
      background: #fff;
-     color: #374151;
+     color: var(--bh-ink);
+     -webkit-backdrop-filter: none;
      backdrop-filter: none;
-     border-radius: 10px;
-     width: auto;
-     height: auto;
-     padding: 8px 12px;
-     box-shadow: 0 1px 4px rgba(0,0,0,0.07);
    }
+   .bh-icon-btn--dark:hover,
+   .bh-icon-btn--dark:focus,
+   .bh-icon-btn--dark.show { background: #f3f4f6; border-color: #d1d5db; color: var(--bh-ink); }
    
-   .bh-icon-btn--dark:hover { background: #f3f4f6; }
-   
-   /* ─── Controles carousel ──────────────────────────────────── */
+   /* ═══════════════════════════════════════════════════════════
+      CARRUSEL
+      ═══════════════════════════════════════════════════════════ */
    .bh-carousel-btn {
      position: absolute;
      top: 50%;
      transform: translateY(-50%);
-     z-index: 10;
-     width: 38px;
-     height: 38px;
+     z-index: 3;
+     width: 40px;
+     height: 40px;
+     display: grid;
+     place-items: center;
+     padding: 0;
+     border: 0;
      border-radius: 50%;
-     border: none;
-     background: rgba(255,255,255,0.22);
-     backdrop-filter: blur(10px);
      color: #fff;
-     display: flex;
-     align-items: center;
-     justify-content: center;
-     cursor: pointer;
+     background: rgba(17, 24, 39, 0.38);
+     -webkit-backdrop-filter: blur(8px);
+     backdrop-filter: blur(8px);
      opacity: 0;
-     transition: var(--bh-transition);
+     transition: opacity 0.25s var(--bh-ease), background 0.25s var(--bh-ease);
+   }
+   .bh-hero:hover .bh-carousel-btn,
+   .bh-carousel-btn:focus-visible { opacity: 1; }
+   .bh-carousel-btn:hover { background: rgba(17, 24, 39, 0.6); }
+   .bh-carousel-btn--left  { left: var(--bh-gutter); }
+   .bh-carousel-btn--right { right: var(--bh-gutter); }
+   
+   /* En pantallas táctiles (Android) no hay hover: flechas siempre visibles */
+   @media (hover: none) {
+     .bh-carousel-btn { opacity: 0.9; width: 34px; height: 34px; }
+     .bh-carousel-btn--left  { left: 8px; }
+     .bh-carousel-btn--right { right: 8px; }
    }
    
-   .bh-hero:hover .bh-carousel-btn { opacity: 1; }
-   .bh-carousel-btn:hover { background: rgba(255,255,255,0.48); transform: translateY(-50%) scale(1.08); }
-   .bh-carousel-btn--left  { left: 16px; }
-   .bh-carousel-btn--right { right: 16px; }
-   
-   @media (min-width: 768px) {
-     .bh-carousel-btn { width: 46px; height: 46px; }
-     .bh-carousel-btn--left  { left: 26px; }
-     .bh-carousel-btn--right { right: 26px; }
-   }
-   
-   /* Indicadores */
    .bh-indicators {
      position: absolute;
-     bottom: 96px;
+     top: 16px;
      left: 50%;
      transform: translateX(-50%);
-     z-index: 10;
+     z-index: 3;
      display: flex;
-     gap: 8px;
+     gap: 6px;
+     padding: 6px 9px;
+     border-radius: 99px;
+     background: rgba(17, 24, 39, 0.35);
+     -webkit-backdrop-filter: blur(8px);
+     backdrop-filter: blur(8px);
    }
-   
    .bh-dot {
-     width: 8px;
-     height: 8px;
-     border-radius: 50%;
-     border: none;
-     background: rgba(255,255,255,0.42);
-     cursor: pointer;
+     width: 7px;
+     height: 7px;
      padding: 0;
-     transition: var(--bh-transition);
+     border: 0;
+     border-radius: 99px;
+     background: rgba(255, 255, 255, 0.55);
+     transition: width 0.25s var(--bh-ease), background 0.25s var(--bh-ease);
    }
+   .bh-dot--active { width: 20px; background: #fff; }
    
-   .bh-dot--active {
-     background: #fff;
-     transform: scale(1.35);
-     box-shadow: 0 0 6px rgba(255,255,255,0.6);
-   }
-   
-   /* ══════════════════════════════════════════════════════════════
-      BARRA INFERIOR  —  métricas + acciones  (iconos más grandes)
-      ══════════════════════════════════════════════════════════════ */
+   /* ═══════════════════════════════════════════════════════════
+      2 · BARRA DE MÉTRICAS
+      ═══════════════════════════════════════════════════════════ */
    .bh-bar {
+     position: relative;
+     z-index: 2;
      background: #fff;
-     border-bottom: 1px solid #eef2f6;
-     box-shadow: 0 3px 14px rgba(0,0,0,0.07);
-     margin: 0 4px;                /* pequeño margen lateral */
-     border-radius: 0 0 14px 14px;
+     border-top: 1px solid var(--bh-line);
+     border-bottom: 1px solid var(--bh-line);
    }
    
-   .bh-bar-inner {
+   .bh-bar .bh-bar-inner {
+     max-width: 1200px;
+     margin: 0 auto;
+     padding: 10px var(--bh-gutter);
      display: flex;
+     flex-wrap: wrap;
      align-items: center;
      justify-content: space-between;
-     padding: 12px 20px;
-     gap: 14px;
-     flex-wrap: nowrap;
+     gap: 10px 16px;
    }
    
-   @media (min-width: 768px)  { .bh-bar-inner { padding: 14px 36px; } }
-   @media (min-width: 1200px) { .bh-bar-inner { padding: 14px 52px; } }
-   
-   /* ── Métricas (vistas / followers / likes) ─── iconos GRANDES + coloridos */
-   .bh-bar-metrics {
-     display: flex;
-     align-items: center;
-     gap: 6px;
-     flex-wrap: nowrap;
-     flex-shrink: 1;
-     min-width: 0;
-   }
+   .bh-bar-metrics { display: flex; gap: 4px; min-width: 0; }
    
    .bh-metric {
      display: inline-flex;
      align-items: center;
      gap: 7px;
      padding: 8px 14px;
-     border-radius: 50px;
-     font-size: 0.84rem;
-     color: #4b5563;
-     white-space: nowrap;
-     border: none;
+     border: 0;
+     border-radius: 12px;
      background: transparent;
-     cursor: default;
-     transition: var(--bh-transition);
-     font-family: var(--font-body);
-   }
-   
-   /* Iconos más grandes y coloridos */
-   .bh-metric-icon  { font-size: 18px; flex-shrink: 0; color: #6b7280; transition: var(--bh-transition); }
-   .bh-metric-value { font-weight: 800; font-size: 0.96rem; color: #111827; }
-   .bh-metric-label { color: #9ca3af; font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.04em; }
-   
-   /* Metric — vistas: icono azul */
-   .bh-metric:nth-child(1) .bh-metric-icon { color: #3b82f6; }
-   .bh-metric:nth-child(1) .bh-metric-value { color: #1d4ed8; }
-   
-   /* Metric — followers: icono índigo/violeta */
-   .bh-metric:nth-child(2) .bh-metric-icon { color: #8b5cf6; }
-   .bh-metric:nth-child(2) .bh-metric-value { color: #6d28d9; }
-   
-   /* Metric interactivo (botón) */
-   .bh-metric--btn {
+     color: var(--bh-ink);
+     font: inherit;
+     white-space: nowrap;
      cursor: pointer;
-     border: 1.5px solid #e5e7eb;
-     background: #f9fafb;
-     box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+     transition: background 0.2s var(--bh-ease);
+   }
+   .bh-metric:hover { background: var(--bh-tint); }
+   
+   .bh-metric-icon  { flex-shrink: 0; color: var(--theme-color); }
+   .bh-metric-value { font-size: 0.98rem; font-weight: 800; }
+   .bh-metric-label { font-size: 0.82rem; color: var(--bh-muted); }
+   
+   .bh-metric--liked .bh-metric-icon  { color: #e11d48; }
+   .bh-metric--liked .bh-metric-value { color: #be123c; }
+   
+   .bh-bar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+   
+   .bh-bar .bh-btn-publish {
+     display: inline-flex;
+     align-items: center;
+     height: 42px;
+     padding: 0 22px;
+     border-radius: 99px;
+     color: #fff;
+     font-size: 0.9rem;
+     font-weight: 700;
+     white-space: nowrap;
+     box-shadow: 0 4px 12px rgba(17, 24, 39, 0.16);
+     transition: filter 0.2s var(--bh-ease), transform 0.15s var(--bh-ease);
+   }
+   .bh-btn-publish::after { display: none !important; }
+   .bh-bar .bh-btn-publish:hover { filter: brightness(1.08); transform: translateY(-1px); }
+   
+   .bh-bar .bh-report-btn {
+     display: inline-flex;
+     align-items: center;
+     padding: 8px 12px;
+     border-radius: 10px;
+     color: var(--bh-muted);
+     font-size: 0.85rem;
+     text-decoration: none;
+   }
+   .bh-bar .bh-report-btn:hover { color: #e11d48; background: #fff1f2; }
+   
+   /* ═══════════════════════════════════════════════════════════
+      MÓVIL (Android)
+      ═══════════════════════════════════════════════════════════ */
+   @media (max-width: 575.98px) {
+     .bh-hero { min-height: 290px; }
+     .bh-hero-body { gap: 8px; }
+   
+     /* Etiquetas secundarias fuera: caben producto + Seguir + 2 iconos en 360px */
+     .bh-stat-label { display: none; }
+     .bh-stat-pill  { padding: 0 12px; }
+     .bh-btn-follow { padding: 0 14px; }
+   
+     /* Barra: 3 métricas en columnas iguales, acciones debajo a ancho completo */
+     .bh-bar .bh-bar-inner { padding: 10px 16px; }
+     .bh-bar-metrics {
+       width: 100%;
+       display: grid;
+       grid-template-columns: repeat(3, 1fr);
+       gap: 2px;
+     }
+     .bh-metric { flex-direction: column; gap: 2px; padding: 6px 2px; }
+     .bh-metric-value { font-size: 0.98rem; line-height: 1.1; }
+     .bh-metric-label { font-size: 0.7rem; }
+   
+     .bh-bar-actions { width: 100%; justify-content: center; }
+     .bh-bar-actions > .dropdown:first-child { flex: 1; }
+     .bh-bar .bh-btn-publish { width: 100%; justify-content: center; }
    }
    
-   .bh-metric--btn:hover:not(:disabled) {
-     background: #fef2f2;
-     border-color: #fca5a5;
-     transform: translateY(-2px);
-     box-shadow: 0 4px 12px rgba(239,68,68,0.15);
+   /* Pantallas muy estrechas (≤ 380px): se oculta solo el contador del botón Seguir */
+   @media (max-width: 380px) {
+     .bh-btn-count { display: none; }
    }
    
-   /* Likes — icono rojo */
-   .bh-metric--btn .bh-metric-icon { color: #f87171; }
-   .bh-metric--btn .bh-metric-value { color: #dc2626; }
-   .bh-metric--btn .bh-metric-label { color: #f87171; }
-   
-   /* Estado "liked" */
-   .bh-metric--liked .bh-metric-icon { color: #ef4444; }
-   .bh-metric--liked .bh-metric-value { color: #dc2626; }
-   .bh-metric--liked .bh-metric-label { color: #ef4444; }
-   .bh-metric--liked {
-     border-color: #fca5a5;
-     background: #fef2f2;
-     box-shadow: 0 3px 10px rgba(239,68,68,0.18);
+   /* ═══════════════════════════════════════════════════════════
+      DROPDOWNS
+      ═══════════════════════════════════════════════════════════ */
+   .bh-dropdown {
+     min-width: 230px;
+     max-width: calc(100vw - 24px);
+     padding: 8px !important;
+     border: 0 !important;
+     border-radius: 16px !important;
+     background: #fff;
+     box-shadow: 0 16px 44px rgba(17, 24, 39, 0.2) !important;
+     animation: bhPop 0.18s var(--bh-ease);
    }
-   
-   /* ── Acciones owner ─────────────────────────────────────────── */
-   .bh-bar-actions {
+   .bh-dropdown .dropdown-item,
+   .bh-dropdown .dropdown-header {
      display: flex;
      align-items: center;
      gap: 10px;
-     flex-shrink: 0;
-   }
-   
-   /* Botón Publicar */
-   .bh-btn-publish {
-     display: inline-flex;
-     align-items: center;
-     padding: 8px 18px;
+     padding: 10px 12px;
      border-radius: 10px;
-     font-size: 0.86rem;
+   }
+   .bh-dropdown .dropdown-item { font-size: 0.9rem; font-weight: 500; color: var(--bh-ink); }
+   .bh-dropdown .dropdown-item.text-danger { color: #dc2626; }
+   .bh-dropdown .dropdown-item:hover { background: #f3f4f6; }
+   .bh-dropdown .dropdown-item:active { background: #e5e7eb; color: var(--bh-ink); }
+   .bh-dropdown .dropdown-header {
+     font-size: 0.78rem;
      font-weight: 700;
-     letter-spacing: 0.04em;
-     text-transform: uppercase;
-     color: #fff;
-     border: none;
-     cursor: pointer;
-     transition: var(--bh-transition);
-     white-space: nowrap;
-     box-shadow: 0 3px 10px rgba(37,99,235,0.3);
+     color: var(--bh-muted);
    }
-   
-   .bh-btn-publish::after { display: none !important; }
-   .bh-btn-publish:hover { filter: brightness(1.10); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(37,99,235,0.35); }
-   
-   /* Botón reportar */
-   .bh-report-btn {
-     color: #9ca3af !important;
-     font-size: 0.82rem !important;
-     text-decoration: none !important;
-     padding: 6px 12px !important;
-     border-radius: 8px;
-     transition: var(--bh-transition);
-   }
-   .bh-report-btn:hover { color: #ef4444 !important; background: #fef2f2; }
-   
-   /* ─── Dropdowns ───────────────────────────────────────────── */
-   .bh-dropdown {
-     border: none !important;
-     border-radius: 16px !important;
-     box-shadow: 0 10px 40px rgba(0,0,0,0.15) !important;
-     padding: 8px 0 !important;
-     min-width: 230px !important;
-     background: #fff !important;
-     animation: bhFadeUp 0.2s ease;
-   }
-   
-   .bh-dropdown-header {
-     padding: 7px 18px 5px !important;
-     font-size: 0.69rem !important;
-     font-weight: 800 !important;
-     text-transform: uppercase !important;
-     letter-spacing: 0.6px !important;
-     color: #9ca3af !important;
-   }
-   
+   .bh-dropdown .bh-thumb + span { flex: 1; }
    .bh-thumb {
-     width: 32px;
-     height: 32px;
-     object-fit: cover;
-     border-radius: 6px;
+     width: 36px;
+     height: 36px;
      flex-shrink: 0;
+     object-fit: cover;
+     border-radius: 8px;
    }
    
-   /* ─── Modales ─────────────────────────────────────────────── */
-   .bh-modal .modal-content {
-     border-radius: 22px !important;
-     border: none !important;
-     overflow: hidden;
+   @keyframes bhPop {
+     from { opacity: 0; transform: translateY(6px); }
+     to   { opacity: 1; transform: translateY(0); }
    }
    
-   .bh-modal-header  { border-bottom: 1px solid #eef2f6; padding: 20px 24px; background: #fafbfc; }
-   .bh-modal-body    { padding: 22px 24px; }
-   .bh-modal-footer  { border-top: 1px solid #eef2f6; padding: 16px 24px; background: #fafbfc; }
+   /* ═══════════════════════════════════════════════════════════
+      MODALES (para tus modales existentes)
+      ═══════════════════════════════════════════════════════════ */
+   .bh-modal .modal-content { border: 0 !important; border-radius: 22px !important; overflow: hidden; }
+   .bh-modal-header { padding: 20px 24px; border-bottom: 1px solid #eef2f6; background: #fafbfc; }
+   .bh-modal-body   { padding: 22px 24px; }
+   .bh-modal-footer { padding: 16px 24px; border-top: 1px solid #eef2f6; background: #fafbfc; }
    
-   /* Upload zone */
    .bh-upload-zone {
-     border: 2px dashed #d1d5db;
-     border-radius: 14px;
-     padding: 30px;
-     text-align: center;
-     cursor: pointer;
-     background: #f9fafb;
-     transition: var(--bh-transition);
      display: flex;
      flex-direction: column;
      align-items: center;
+     padding: 30px;
+     border: 2px dashed #d1d5db;
+     border-radius: 14px;
+     background: #f9fafb;
+     text-align: center;
+     cursor: pointer;
+     transition: border-color 0.2s var(--bh-ease), background 0.2s var(--bh-ease);
    }
+   .bh-upload-zone:hover { border-color: var(--theme-color); background: var(--bh-tint); }
    
-   .bh-upload-zone:hover { border-color: var(--theme-color); background: #eff6ff; }
-   
-   /* Grid de imágenes */
    .bh-image-grid {
      display: grid;
      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
      gap: 12px;
    }
-   
-   @media (min-width: 768px) { .bh-image-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); } }
-   
+   @media (min-width: 768px) {
+     .bh-image-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+   }
    .bh-image-card {
      position: relative;
+     aspect-ratio: 16 / 9;
      border-radius: 12px;
      overflow: hidden;
-     aspect-ratio: 16/9;
      background: #f1f5f9;
    }
-   
    .bh-image-card img { width: 100%; height: 100%; object-fit: cover; }
    
    .bh-delete-btn {
@@ -626,71 +589,28 @@
      right: 6px;
      width: 26px;
      height: 26px;
+     display: grid;
+     place-items: center;
+     border: 0;
      border-radius: 50%;
-     background: rgba(0,0,0,0.55);
-     border: none;
      color: #fff;
-     display: flex;
-     align-items: center;
-     justify-content: center;
-     cursor: pointer;
-     transition: var(--bh-transition);
+     background: rgba(0, 0, 0, 0.55);
+     -webkit-backdrop-filter: blur(4px);
      backdrop-filter: blur(4px);
+     transition: background 0.2s var(--bh-ease), transform 0.2s var(--bh-ease);
    }
-   
-   .bh-delete-btn:hover { background: #ef4444; transform: scale(1.12); }
+   .bh-delete-btn:hover { background: #ef4444; transform: scale(1.1); }
    
    .bh-active-badge {
      position: absolute;
      bottom: 6px;
      left: 6px;
+     padding: 2px 8px;
+     border-radius: 20px;
      background: var(--theme-color);
      color: #fff;
      font-size: 0.65rem;
-     padding: 2px 8px;
-     border-radius: 20px;
      font-weight: 700;
    }
+
    
-   /* ─── Animaciones ─────────────────────────────────────────── */
-   @keyframes bhFadeUp {
-     from { opacity: 0; transform: translateY(10px); }
-     to   { opacity: 1; transform: translateY(0); }
-   }
-   
-   /* ══════════════════════════════════════════════════════════════
-      RESPONSIVE ANDROID / MÓVILES PEQUEÑOS  (≤ 480 px)
-      ══════════════════════════════════════════════════════════════ */
-   @media (max-width: 480px) {
-     .bh-hero { min-height: 230px; border-radius: 0 0 12px 12px; }
-   
-     .bh-hero-body { gap: 7px; padding: 0 10px 14px; }
-     .bh-title     { font-size: 1.35rem; letter-spacing: 0.02em; }
-     .bh-slogan    { font-size: 0.82rem; }
-   
-     .bh-logo { width: 78px; height: 78px; }
-   
-     /* Ocultar etiquetas secundarias en móvil */
-     .bh-stat-label          { display: none; }
-     .bh-btn-follow span:first-of-type { display: none; }
-   
-     /* Barra inferior */
-     .bh-bar        { margin: 0; border-radius: 0; }
-     .bh-bar-inner  { padding: 9px 12px; gap: 8px; }
-   
-     /* Métricas sin label en móvil */
-     .bh-metric-label { display: none; }
-     .bh-metric       { padding: 7px 10px; gap: 5px; }
-     .bh-metric-icon  { font-size: 17px; }
-     .bh-metric-value { font-size: 0.88rem; }
-   
-     /* Botón publicar compacto */
-     .bh-btn-publish span { display: none; }
-     .bh-btn-publish      { padding: 8px 12px; border-radius: 10px; }
-   }
-   
-   /* ─── Scrollbar personalizada ─────────────────────────────── */
-   ::-webkit-scrollbar         { width: 5px; height: 5px; }
-   ::-webkit-scrollbar-track   { background: #f1f5f9; border-radius: 10px; }
-   ::-webkit-scrollbar-thumb   { background: #cbd5e1; border-radius: 10px; }
-   ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }

@@ -1,9 +1,9 @@
-// 📂 src/pages/boutique/CreateBoutiquePage.js - VERSIÓN ARREGLADA
+// 📂 src/pages/boutique/CreateBoutiquePage.js
 import React, { useEffect, useState } from 'react';
-import { useParams, useHistory, useLocation } from 'react-router-dom';
+import { useParams, useHistory, useLocation, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import CreateBoutiqueWizard from './CreateBoutiqueWizard';
 import axios from 'axios';
+import CreateBoutiqueWizard from './CreateBoutiqueWizard';
 import { BASE_URL } from '../../utils/config';
 
 const CreateBoutiquePage = () => {
@@ -19,12 +19,12 @@ const CreateBoutiquePage = () => {
   const isEdit = !!id;
 
   useEffect(() => {
-    if (!auth.token) history.push('/login');
-  }, [auth.token, history]);
+    if (!auth?.token) history.push('/login');
+  }, [auth?.token, history]);
 
   useEffect(() => {
     const loadBoutiqueData = async () => {
-      if (!id) return;
+      if (!id || !auth?.token) return;
       setLoading(true);
       setError(null);
       try {
@@ -37,27 +37,26 @@ const CreateBoutiquePage = () => {
           setBoutiqueData(res.data.boutique || res.data);
         }
       } catch (err) {
-        console.error('❌ Error cargando datos:', err);
+        console.error('Error cargando boutique:', err);
         setError('Impossible de charger les données de la boutique');
       } finally {
         setLoading(false);
       }
     };
     loadBoutiqueData();
-  }, [id, location.state, auth.token]);
+  }, [id, location.state, auth?.token]);
 
-  // ✅ FIX: redirigir a /mes-boutiques SIEMPRE, con estado de navegación
   const handleSuccess = (boutique) => {
     history.push('/mes-boutiques', {
-      // Mensaje contextual para que MesBoutiques lo muestre
-      justCreated: true,
+      justCreated: !isEdit,
+      justUpdated: isEdit,
       boutiqueId: boutique?._id,
       isPending: boutique?.pendiente === true,
       plan: boutique?.plan || 'gratuit',
     });
   };
 
-  if (!auth.token) return null;
+  if (!auth?.token) return null;
 
   if (loading) {
     return (
@@ -72,7 +71,7 @@ const CreateBoutiquePage = () => {
     return (
       <div className="container py-5">
         <div className="alert alert-danger" role="alert">
-          <i className="fas fa-exclamation-circle me-2"></i>
+          <i className="fas fa-exclamation-circle me-2" />
           {error}
         </div>
       </div>
@@ -80,35 +79,33 @@ const CreateBoutiquePage = () => {
   }
 
   return (
-    <div className="container py-5">
+    <div className="container py-4 py-md-5">
       <nav aria-label="breadcrumb" className="mb-4">
-        <ol className="breadcrumb">
-          <li className="breadcrumb-item"><a href="/" className="text-decoration-none">Accueil</a></li>
-          <li className="breadcrumb-item"><a href="/profile" className="text-decoration-none">Profil</a></li>
-          <li className="breadcrumb-item"><a href="/mes-boutiques" className="text-decoration-none">Mes boutiques</a></li>
+        <ol className="breadcrumb mb-0">
+          <li className="breadcrumb-item">
+            <Link to="/" className="text-decoration-none">Accueil</Link>
+          </li>
+          <li className="breadcrumb-item">
+            <Link to="/profile" className="text-decoration-none">Profil</Link>
+          </li>
+          <li className="breadcrumb-item">
+            <Link to="/mes-boutiques" className="text-decoration-none">Mes boutiques</Link>
+          </li>
           <li className="breadcrumb-item active" aria-current="page">
             {isEdit ? 'Modifier boutique' : 'Créer boutique'}
           </li>
         </ol>
       </nav>
 
-      {isEdit ? (
-        boutiqueData ? (
-          <CreateBoutiqueWizard
-            isEdit={true}
-            boutiqueData={boutiqueData}
-            onSuccess={handleSuccess}
-          />
-        ) : (
-          <div className="text-center py-5">
-            <span className="spinner-border text-primary" role="status" />
-            <p className="mt-3 text-muted">Chargement des données de la boutique...</p>
-          </div>
-        )
+      {isEdit && !boutiqueData ? (
+        <div className="text-center py-5">
+          <span className="spinner-border text-primary" role="status" />
+          <p className="mt-3 text-muted">Chargement des données de la boutique...</p>
+        </div>
       ) : (
         <CreateBoutiqueWizard
-          isEdit={false}
-          boutiqueData={null}
+          isEdit={isEdit}
+          boutiqueData={boutiqueData}
           onSuccess={handleSuccess}
         />
       )}

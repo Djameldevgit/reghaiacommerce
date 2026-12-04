@@ -1,18 +1,39 @@
-// components/boutique/sections/BoutiqueProductsGrid.jsx
-
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Row, Col, Form, Button, Spinner, Offcanvas, Badge } from 'react-bootstrap';
-import { 
-  FaFilter, FaThLarge, FaList, FaTimes, FaSlidersH, FaChevronDown, FaChevronUp,
-  FaBoxOpen, FaStore, FaBuilding, FaCar, FaTshirt, FaTv, FaMobile, FaCouch,
-  FaUtensils, FaTools, FaTag, FaMapMarkerAlt, FaMoneyBillWave
+import {
+  Card,
+  Row,
+  Col,
+  Form,
+  Button,
+  Spinner,
+  Offcanvas,
+  Badge,
+  InputGroup,
+} from 'react-bootstrap';
+import {
+  FaFilter,
+  FaThLarge,
+  FaList,
+  FaTimes,
+  FaSearch,
+  FaBoxOpen,
+  FaStore,
+  FaBuilding,
+  FaCar,
+  FaTshirt,
+  FaTv,
+  FaMobile,
+  FaCouch,
+  FaUtensils,
+  FaTools,
 } from 'react-icons/fa';
-
 import BoutiqueProductCard from './BoutiqueProductCard';
-import { getBoutiqueProducts, resetBoutiqueProducts } from '../../redux/actions/boutiqueProductAction';
+import {
+  getBoutiqueProducts,
+  resetBoutiqueProducts,
+} from '../../redux/actions/boutiqueProductAction';
 
-// Iconos por categoría
 const getCategoryIcon = (categorySlug) => {
   const icons = {
     'agences-immobilieres': FaBuilding,
@@ -24,457 +45,368 @@ const getCategoryIcon = (categorySlug) => {
     'telephones-accessoires': FaMobile,
     'maison-meubles': FaCouch,
     'restaurants-salles-fetes': FaUtensils,
-    'outillages-quincaillerie': FaTools
+    'outillages-quincaillerie': FaTools,
   };
   return icons[categorySlug] || FaStore;
 };
 
-// Opciones estáticas
 const ETAT_OPTIONS = [
   { value: 'neuf', label: 'Neuf' },
   { value: 'comme-neuf', label: 'Comme neuf' },
   { value: 'bon-etat', label: 'Bon état' },
-  { value: 'correct', label: 'Correct' }
+  { value: 'correct', label: 'Correct' },
 ];
 
 const WILAYAS = [
   'Adrar', 'Chlef', 'Laghouat', 'Oum El Bouaghi', 'Batna', 'Béjaïa', 'Biskra', 'Béchar',
   'Blida', 'Bouira', 'Tamanrasset', 'Tébessa', 'Tlemcen', 'Tiaret', 'Tizi Ouzou', 'Alger',
   'Djelfa', 'Jijel', 'Sétif', 'Saïda', 'Skikda', 'Sidi Bel Abbès', 'Annaba', 'Guelma',
-  'Constantine', 'Médéa', 'Mostaganem', 'M\'Sila', 'Mascara', 'Ouargla', 'Oran', 'El Bayadh',
+  'Constantine', 'Médéa', 'Mostaganem', "M'Sila", 'Mascara', 'Ouargla', 'Oran', 'El Bayadh',
   'Illizi', 'Bordj Bou Arréridj', 'Boumerdès', 'El Tarf', 'Tindouf', 'Tissemsilt', 'El Oued',
   'Khenchela', 'Souk Ahras', 'Tipaza', 'Mila', 'Aïn Defla', 'Naâma', 'Aïn Témouchent',
-  'Ghardaïa', 'Relizane'
+  'Ghardaïa', 'Relizane',
 ];
 
 const BoutiqueProductsGrid = ({ boutique }) => {
   const dispatch = useDispatch();
-  
-  // Redux
-  const boutiqueProductState = useSelector(state => state.boutiqueProduct);
-  const { categories: allCategories = [] } = useSelector(state => state.categories || {});
-  
-  // Datos de la boutique
-  const boutiqueData = boutiqueProductState?.products?.[boutique?._id] || {
+  const observerRef = useRef(null);
+
+  const boutiqueProductState = useSelector((state) => state.boutiqueProduct);
+  const { categories: allCategories = [] } = useSelector((state) => state.categories || {});
+
+  const boutiqueEntry = boutiqueProductState?.products?.[boutique?._id] || {
     products: [],
     total: 0,
     page: 1,
-    hasMore: true
+    hasMore: true,
+    loading: false,
   };
-  
-  const products = boutiqueData.products || [];
-  const total = boutiqueData.total || 0;
-  const hasMore = boutiqueData.hasMore;
-  const currentPage = boutiqueData.page || 1;
-  const loadingProducts = boutiqueProductState?.loadingProducts || false;
-  
-  // Estados UI
+
+  const products = boutiqueEntry.products || [];
+  const total = boutiqueEntry.total || 0;
+  const hasMore = Boolean(boutiqueEntry.hasMore);
+  const currentPage = boutiqueEntry.page || 1;
+  const loading = Boolean(boutiqueEntry.loading);
+
   const [viewMode, setViewMode] = useState('grid');
-  const [sortBy, setSortBy] = useState('recent');
   const [showMobileFilters, setShowMobileFilters] = useState(false);
-  const [showFilters, setShowFilters] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
-  
-  // Filtros
-  const [filters, setFilters] = useState({
-    search: '',
-    categories: [],
-    subCategories: [],
-    articleType: 'all',
-    minPrice: '',
-    maxPrice: '',
-    etat: [],
-    wilaya: ''
-  });
-  
-  const loaderRef = useRef(null);
-  const filtersRef = useRef(filters);
-  const sortByRef = useRef(sortBy);
-  
-  // Actualizar refs
-  useEffect(() => { filtersRef.current = filters; }, [filters]);
-  useEffect(() => { sortByRef.current = sortBy; }, [sortBy]);
-  
-  // Categoría de la boutique
-  const boutiqueCategory = useMemo(() => {
-    if (!boutique?.categorie) return null;
-    return allCategories.find(cat => cat.slug === boutique.categorie || cat._id === boutique.categorie) || {
-      _id: boutique.categorie,
-      slug: boutique.categorie,
-      name: boutique.categorieName || boutique.categorie
-    };
-  }, [boutique?.categorie, allCategories]);
-  
-  // Subcategorías disponibles
-  const availableSubCategories = useMemo(() => {
-    if (!boutiqueCategory) return [];
-    return allCategories.filter(cat => 
-      (cat.parentId || cat.parent) === (boutiqueCategory._id || boutiqueCategory.slug)
-    );
-  }, [boutiqueCategory, allCategories]);
-  
-  // Tipos de artículo
-  const articleTypes = useMemo(() => {
-    if (boutique?.articleType && boutique.articleType !== 'mixed') {
-      return [{ value: boutique.articleType, label: getArticleTypeLabel(boutique.articleType) }];
-    }
-    return [
-      { value: 'product', label: '📦 Produit physique' },
-      { value: 'service', label: '⚙️ Service' },
-      { value: 'digital', label: '💻 Produit digital' }
-    ];
-  }, [boutique?.articleType]);
-  
-  const getArticleTypeLabel = (type) => {
-    const labels = { product: '📦 Produit physique', service: '⚙️ Service', digital: '💻 Produit digital' };
-    return labels[type] || '📦 Produit';
-  };
-  
-  // Cargar productos
-  const loadProducts = useCallback(async (page, reset = false) => {
-    if (!boutique?._id || (isLoading && !reset)) return;
-    
-    setIsLoading(true);
-    
-    try {
-      await dispatch(getBoutiqueProducts(boutique._id, {
-        ...filtersRef.current,
-        sort: sortByRef.current,
-        page,
-        limit: 12
-      }, reset));
-    } catch (error) {
-      console.error('Error loading products:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [dispatch, boutique?._id, isLoading]);
-  
-  // Carga inicial
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedEtat, setSelectedEtat] = useState('');
+  const [selectedWilaya, setSelectedWilaya] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [sortBy, setSortBy] = useState('-createdAt');
+
+  const themeColor = boutique?.couleur_theme || '#2563eb';
+  const CategoryIcon = useMemo(
+    () => getCategoryIcon(boutique?.subCategory || boutique?.categorie),
+    [boutique?.subCategory, boutique?.categorie]
+  );
+
+  const fetchProducts = useCallback(
+    (pageToLoad = 1, shouldReset = false) => {
+      if (!boutique?._id) return;
+      if (shouldReset) {
+        dispatch(resetBoutiqueProducts(boutique._id));
+      }
+      dispatch(
+        getBoutiqueProducts(boutique._id, {
+          page: pageToLoad,
+          limit: 12,
+          search: searchTerm.trim() || undefined,
+          category: selectedCategory || undefined,
+          etat: selectedEtat || undefined,
+          wilaya: selectedWilaya || undefined,
+          minPrice: minPrice || undefined,
+          maxPrice: maxPrice || undefined,
+          sort: sortBy,
+        })
+      );
+    },
+    [
+      boutique?._id,
+      dispatch,
+      searchTerm,
+      selectedCategory,
+      selectedEtat,
+      selectedWilaya,
+      minPrice,
+      maxPrice,
+      sortBy,
+    ]
+  );
+
   useEffect(() => {
-    if (!boutique?._id) return;
-    
-    const hasCategory = boutiqueCategory && filters.categories.length === 0;
-    if (hasCategory) {
-      setFilters(prev => ({
-        ...prev,
-        categories: [boutiqueCategory.slug || boutiqueCategory._id]
-      }));
-    }
-    
-    loadProducts(1, true);
-  }, [boutique?._id]);
-  
-  // Scroll infinito
-  useEffect(() => {
-    if (!loaderRef.current || !hasMore || loadingProducts || isLoading) return;
-    
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loadingProducts && !isLoading) {
-          loadProducts(currentPage + 1, false);
+    fetchProducts(1, true);
+  }, [fetchProducts]);
+
+  const lastProductRef = useCallback(
+    (node) => {
+      if (loading) return;
+      if (observerRef.current) observerRef.current.disconnect();
+      observerRef.current = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting && hasMore) {
+          fetchProducts(currentPage + 1, false);
         }
-      },
-      { threshold: 0.1 }
-    );
-    
-    observer.observe(loaderRef.current);
-    return () => observer.disconnect();
-  }, [hasMore, loadingProducts, isLoading, currentPage, loadProducts]);
-  
-  // Handlers
-  const handleFilterChange = (key, value) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
-  };
-  
-  const handleArrayFilter = (key, value) => {
-    setFilters(prev => ({
-      ...prev,
-      [key]: prev[key].includes(value) 
-        ? prev[key].filter(v => v !== value) 
-        : [...prev[key], value]
-    }));
-  };
-  
+      });
+      if (node) observerRef.current.observe(node);
+    },
+    [loading, hasMore, currentPage, fetchProducts]
+  );
+
+  const activeFiltersCount = useMemo(
+    () =>
+      [selectedCategory, selectedEtat, selectedWilaya, minPrice, maxPrice, searchTerm.trim()].filter(
+        Boolean
+      ).length,
+    [selectedCategory, selectedEtat, selectedWilaya, minPrice, maxPrice, searchTerm]
+  );
+
   const clearFilters = () => {
-    setFilters({
-      search: '',
-      categories: boutiqueCategory ? [boutiqueCategory.slug || boutiqueCategory._id] : [],
-      subCategories: [],
-      articleType: 'all',
-      minPrice: '',
-      maxPrice: '',
-      etat: [],
-      wilaya: ''
-    });
+    setSearchTerm('');
+    setSelectedCategory('');
+    setSelectedEtat('');
+    setSelectedWilaya('');
+    setMinPrice('');
+    setMaxPrice('');
+    setSortBy('-createdAt');
   };
-  
-  const activeFiltersCount = () => {
-    let count = 0;
-    if (filters.search) count++;
-    if (filters.categories.length > (boutiqueCategory ? 1 : 0)) count++;
-    if (filters.subCategories.length) count++;
-    if (filters.articleType !== 'all') count++;
-    if (filters.minPrice || filters.maxPrice) count++;
-    if (filters.etat.length) count++;
-    if (filters.wilaya) count++;
-    return count;
-  };
-  
-  // Renderizado condicional
-  if (!boutique) {
-    return (
-      <div className="text-center py-5">
-        <Spinner animation="border" variant="primary" />
-        <p className="mt-3">Chargement de la boutique...</p>
-      </div>
-    );
-  }
-  
-  if (loadingProducts && products.length === 0) {
-    return (
-      <div className="text-center py-5">
-        <Spinner animation="border" variant="primary" />
-        <p className="mt-3">Chargement des produits...</p>
-      </div>
-    );
-  }
-  
-  // Componente de filtros
-  const FiltersPanel = () => {
-    const CategoryIcon = boutiqueCategory ? getCategoryIcon(boutiqueCategory.slug) : FaStore;
-    const themeColor = boutique?.couleur_theme || '#6366F1';
-    
-    return (
-      <div className="filters-content">
-        {/* Buscador */}
-        <div className="mb-4">
+
+  const renderFilterControls = () => (
+    <Row className="g-2 align-items-end">
+      <Col xs={12} md={4}>
+        <Form.Label className="small fw-semibold text-muted mb-1">Recherche</Form.Label>
+        <InputGroup size="sm">
+          <InputGroup.Text className="bg-white">
+            <FaSearch className="text-muted" />
+          </InputGroup.Text>
           <Form.Control
             type="text"
-            placeholder={`🔍 Rechercher dans ${boutique?.nom_boutique || 'la boutique'}...`}
-            value={filters.search}
-            onChange={(e) => handleFilterChange('search', e.target.value)}
-            className="rounded-pill"
+            placeholder="Nom du produit, modèle..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
           />
-        </div>
-        
-        {/* Categoría */}
-        {boutiqueCategory && (
-          <div className="mb-4">
-            <h6 className="fw-bold mb-3"><FaStore className="me-2" />Catégorie</h6>
-            <div className="p-3 rounded-3" style={{ backgroundColor: `${themeColor}10`, borderLeft: `3px solid ${themeColor}` }}>
-              <div className="d-flex align-items-center">
-                <div className="me-3 d-flex align-items-center justify-content-center" style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: themeColor, color: 'white' }}>
-                  <CategoryIcon size={24} />
-                </div>
-                <div><strong>{boutiqueCategory.name}</strong></div>
-              </div>
-            </div>
-          </div>
-        )}
-        
-        {/* Subcategorías */}
-        {availableSubCategories.length > 0 && (
-          <div className="mb-4">
-            <h6 className="fw-bold mb-3"><FaTag className="me-2" />Sous-catégories</h6>
-            <div className="d-flex flex-wrap gap-2">
-              {availableSubCategories.map(sub => (
-                <Badge
-                  key={sub._id}
-                  pill
-                  bg={filters.subCategories.includes(sub.slug || sub._id) ? 'primary' : 'light'}
-                  text={filters.subCategories.includes(sub.slug || sub._id) ? 'white' : 'dark'}
-                  className="px-3 py-2 cursor-pointer"
-                  style={{ cursor: 'pointer', backgroundColor: filters.subCategories.includes(sub.slug || sub._id) ? themeColor : undefined }}
-                  onClick={() => handleArrayFilter('subCategories', sub.slug || sub._id)}
-                >
-                  {sub.name}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        )}
-        
-        {/* Tipo de artículo */}
-        {articleTypes.length > 1 && (
-          <div className="mb-4">
-            <h6 className="fw-bold mb-3">Type d'article</h6>
-            <div className="d-flex flex-wrap gap-2">
-              <Badge
-                pill
-                bg={filters.articleType === 'all' ? 'primary' : 'light'}
-                className="px-3 py-2 cursor-pointer"
-                style={{ cursor: 'pointer', backgroundColor: filters.articleType === 'all' ? themeColor : undefined }}
-                onClick={() => handleFilterChange('articleType', 'all')}
-              >
-                Tous
-              </Badge>
-              {articleTypes.map(type => (
-                <Badge
-                  key={type.value}
-                  pill
-                  bg={filters.articleType === type.value ? 'primary' : 'light'}
-                  className="px-3 py-2 cursor-pointer"
-                  style={{ cursor: 'pointer', backgroundColor: filters.articleType === type.value ? themeColor : undefined }}
-                  onClick={() => handleFilterChange('articleType', type.value)}
-                >
-                  {type.label}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        )}
-        
-        {/* Precio */}
-        <div className="mb-4">
-          <h6 className="fw-bold mb-3"><FaMoneyBillWave className="me-2" />Prix</h6>
-          <div className="d-flex gap-2">
-            <Form.Control type="number" placeholder="Min" value={filters.minPrice} onChange={(e) => handleFilterChange('minPrice', e.target.value)} />
-            <Form.Control type="number" placeholder="Max" value={filters.maxPrice} onChange={(e) => handleFilterChange('maxPrice', e.target.value)} />
-          </div>
-        </div>
-        
-        {/* Estado */}
-        <div className="mb-4">
-          <h6 className="fw-bold mb-3">État</h6>
-          <div className="d-flex flex-wrap gap-2">
-            {ETAT_OPTIONS.map(option => (
-              <Badge
-                key={option.value}
-                pill
-                bg={filters.etat.includes(option.value) ? 'primary' : 'light'}
-                className="px-3 py-2 cursor-pointer"
-                style={{ cursor: 'pointer', backgroundColor: filters.etat.includes(option.value) ? themeColor : undefined }}
-                onClick={() => handleArrayFilter('etat', option.value)}
-              >
-                {option.label}
-              </Badge>
-            ))}
-          </div>
-        </div>
-        
-        {/* Wilaya */}
-        <div className="mb-4">
-          <h6 className="fw-bold mb-3"><FaMapMarkerAlt className="me-2" />Wilaya</h6>
-          <Form.Select value={filters.wilaya} onChange={(e) => handleFilterChange('wilaya', e.target.value)}>
-            <option value="">Toutes les wilayas</option>
-            {WILAYAS.map(w => <option key={w} value={w}>{w}</option>)}
-          </Form.Select>
-        </div>
-        
-        {/* Limpiar filtros */}
-        {activeFiltersCount() > 0 && (
-          <Button variant="link" onClick={clearFilters} className="p-0 text-decoration-none" style={{ color: themeColor }}>
-            <FaTimes className="me-1" />Effacer les filtres ({activeFiltersCount()})
+        </InputGroup>
+      </Col>
+
+      <Col xs={6} md={2}>
+        <Form.Label className="small fw-semibold text-muted mb-1">Catégorie</Form.Label>
+        <Form.Select
+          size="sm"
+          value={selectedCategory}
+          onChange={(e) => setSelectedCategory(e.target.value)}
+        >
+          <option value="">Toutes</option>
+          {allCategories.map((cat) => (
+            <option key={cat._id || cat.slug} value={cat.slug || cat._id}>
+              {cat.name}
+            </option>
+          ))}
+        </Form.Select>
+      </Col>
+
+      <Col xs={6} md={2}>
+        <Form.Label className="small fw-semibold text-muted mb-1">État</Form.Label>
+        <Form.Select
+          size="sm"
+          value={selectedEtat}
+          onChange={(e) => setSelectedEtat(e.target.value)}
+        >
+          <option value="">Tous</option>
+          {ETAT_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </Form.Select>
+      </Col>
+
+      <Col xs={6} md={2}>
+        <Form.Label className="small fw-semibold text-muted mb-1">Wilaya</Form.Label>
+        <Form.Select
+          size="sm"
+          value={selectedWilaya}
+          onChange={(e) => setSelectedWilaya(e.target.value)}
+        >
+          <option value="">Toutes</option>
+          {WILAYAS.map((w) => (
+            <option key={w} value={w}>
+              {w}
+            </option>
+          ))}
+        </Form.Select>
+      </Col>
+
+      <Col xs={6} md={2}>
+        <Form.Label className="small fw-semibold text-muted mb-1">Tri</Form.Label>
+        <Form.Select size="sm" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <option value="-createdAt">Plus récents</option>
+          <option value="price">Prix croissant</option>
+          <option value="-price">Prix décroissant</option>
+        </Form.Select>
+      </Col>
+
+      <Col xs={6} sm={3}>
+        <Form.Control
+          type="number"
+          size="sm"
+          placeholder="Prix min (DZD)"
+          value={minPrice}
+          onChange={(e) => setMinPrice(e.target.value)}
+        />
+      </Col>
+      <Col xs={6} sm={3}>
+        <Form.Control
+          type="number"
+          size="sm"
+          placeholder="Prix max (DZD)"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(e.target.value)}
+        />
+      </Col>
+      {activeFiltersCount > 0 && (
+        <Col xs={12} sm="auto">
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            className="rounded-pill px-3"
+            onClick={clearFilters}
+          >
+            <FaTimes className="me-1" /> Réinitialiser ({activeFiltersCount})
           </Button>
-        )}
-      </div>
-    );
-  };
-  
-  return (
-    <div className="boutique-products-grid">
-      {/* Header */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-        <div>
-          <h4 className="mb-1 d-flex align-items-center gap-2">
-            <span>Nos produits</span>
-            {boutiqueCategory && (
-              <Badge style={{ backgroundColor: `${boutique?.couleur_theme || '#6366F1'}15`, color: boutique?.couleur_theme || '#6366F1' }}>
-                {boutiqueCategory.name}
-              </Badge>
-            )}
-          </h4>
-          <small className="text-muted">{products.length} sur {total} produit{total > 1 ? 's' : ''}</small>
-        </div>
-        
-        <div className="d-flex gap-2">
-          {/* Filtros móvil */}
-          <Button variant="outline-secondary" size="sm" className="d-md-none" onClick={() => setShowMobileFilters(true)}>
-            <FaSlidersH /> Filtres {activeFiltersCount() > 0 && <Badge bg="primary">{activeFiltersCount()}</Badge>}
-          </Button>
-          
-          {/* Vista grid/list */}
-          <div className="btn-group">
-            <Button variant={viewMode === 'grid' ? 'primary' : 'outline-secondary'} size="sm" onClick={() => setViewMode('grid')} style={viewMode === 'grid' ? { backgroundColor: boutique?.couleur_theme, borderColor: boutique?.couleur_theme } : {}}>
-              <FaThLarge />
-            </Button>
-            <Button variant={viewMode === 'list' ? 'primary' : 'outline-secondary'} size="sm" onClick={() => setViewMode('list')} style={viewMode === 'list' ? { backgroundColor: boutique?.couleur_theme, borderColor: boutique?.couleur_theme } : {}}>
-              <FaList />
-            </Button>
-          </div>
-          
-          {/* Ordenamiento */}
-          <Form.Select size="sm" value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ width: 'auto', minWidth: 150 }}>
-            <option value="recent">📅 Plus récents</option>
-            <option value="price_asc">💰 Prix croissant</option>
-            <option value="price_desc">💰 Prix décroissant</option>
-            <option value="popular">⭐ Plus populaires</option>
-          </Form.Select>
-          
-          {/* Filtros desktop */}
-          <Button variant="outline-secondary" size="sm" className="d-none d-md-flex" onClick={() => setShowFilters(!showFilters)}>
-            <FaFilter /> Filtres {activeFiltersCount() > 0 && <Badge bg="primary">{activeFiltersCount()}</Badge>}
-            {showFilters ? <FaChevronUp className="ms-2" /> : <FaChevronDown className="ms-2" />}
-          </Button>
-        </div>
-      </div>
-      
-      <Row>
-        {/* Sidebar filtros */}
-        {showFilters && (
-          <Col lg={3} className="d-none d-lg-block">
-            <div className="p-4 bg-light rounded-3 sticky-top" style={{ top: 90 }}>
-              <h5 className="mb-4"><FaFilter /> Filtres {activeFiltersCount() > 0 && <Badge bg="primary">{activeFiltersCount()}</Badge>}</h5>
-              <FiltersPanel />
-            </div>
-          </Col>
-        )}
-        
-        {/* Productos */}
-        <Col lg={showFilters ? 9 : 12}>
-          {products.length > 0 ? (
-            <>
-              <Row className={viewMode === 'grid' ? 'g-4' : ''}>
-                {products.map(product => (
-                  <Col key={product._id} {...(viewMode === 'grid' ? { xl: showFilters ? 4 : 3, lg: showFilters ? 6 : 4, md: 6, xs: 12 } : { xs: 12 })}>
-                    <BoutiqueProductCard post={product} boutique={boutique} />
-                  </Col>
-                ))}
-              </Row>
-              
-              {hasMore && (
-                <div ref={loaderRef} className="text-center py-4">
-                  {(loadingProducts || isLoading) ? <Spinner animation="border" size="sm" /> : <span className="text-muted small">↓ Scroll pour charger plus</span>}
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="text-center py-5">
-              <FaBoxOpen size={48} className="text-muted mb-3" />
-              <h5 className="text-muted">Aucun produit disponible</h5>
-              <p className="text-muted">
-                {activeFiltersCount() > 0 ? 'Aucun produit ne correspond à vos filtres.' : 'Cette boutique n\'a pas encore de produits.'}
-              </p>
-              {activeFiltersCount() > 0 && (
-                <Button variant="link" onClick={clearFilters} style={{ color: boutique?.couleur_theme }}>
-                  Effacer les filtres
-                </Button>
-              )}
-            </div>
-          )}
         </Col>
-      </Row>
-      
-      {/* Offcanvas móvil */}
-      <Offcanvas show={showMobileFilters} onHide={() => setShowMobileFilters(false)} placement="start" style={{ width: 320 }}>
-        <Offcanvas.Header closeButton>
-          <Offcanvas.Title><FaFilter /> Filtres {activeFiltersCount() > 0 && <Badge bg="primary">{activeFiltersCount()}</Badge>}</Offcanvas.Title>
-        </Offcanvas.Header>
-        <Offcanvas.Body><FiltersPanel /></Offcanvas.Body>
-      </Offcanvas>
-    </div>
+      )}
+    </Row>
+  );
+
+  return (
+    <Card className="border-0 shadow-sm rounded-4">
+      <Card.Body className="p-3 p-md-4">
+        {/* Cabecera del catálogo */}
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+          <div className="d-flex align-items-center gap-2">
+            <span
+              className="d-inline-flex align-items-center justify-content-center rounded-3 text-white"
+              style={{ width: 36, height: 36, backgroundColor: themeColor }}
+            >
+              <CategoryIcon size={16} />
+            </span>
+            <div>
+              <h5 className="fw-bold mb-0">Catalogue produits</h5>
+              <span className="small text-muted">
+                {total} article{total > 1 ? 's' : ''} disponible{total > 1 ? 's' : ''}
+              </span>
+            </div>
+          </div>
+
+          <div className="d-flex align-items-center gap-2">
+            <Button
+              variant="outline-secondary"
+              size="sm"
+              className="d-md-none rounded-pill"
+              onClick={() => setShowMobileFilters(true)}
+            >
+              <FaFilter className="me-1" />
+              Filtres
+              {activeFiltersCount > 0 && (
+                <Badge bg="primary" className="ms-1 rounded-pill">
+                  {activeFiltersCount}
+                </Badge>
+              )}
+            </Button>
+
+            <div className="btn-group btn-group-sm" role="group">
+              <Button
+                variant={viewMode === 'grid' ? 'dark' : 'outline-secondary'}
+                onClick={() => setViewMode('grid')}
+                title="Grille"
+              >
+                <FaThLarge />
+              </Button>
+              <Button
+                variant={viewMode === 'list' ? 'dark' : 'outline-secondary'}
+                onClick={() => setViewMode('list')}
+                title="Liste"
+              >
+                <FaList />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Filtros escritorio */}
+        <div className="d-none d-md-block bg-light p-3 rounded-3 mb-4">
+          {renderFilterControls()}
+        </div>
+
+        {/* Offcanvas filtros móvil */}
+        <Offcanvas
+          show={showMobileFilters}
+          onHide={() => setShowMobileFilters(false)}
+          placement="end"
+        >
+          <Offcanvas.Header closeButton>
+            <Offcanvas.Title className="fs-6 fw-bold">Filtrer les produits</Offcanvas.Title>
+          </Offcanvas.Header>
+          <Offcanvas.Body>
+            {renderFilterControls()}
+            <Button
+              variant="primary"
+              className="w-100 mt-4 rounded-pill"
+              onClick={() => setShowMobileFilters(false)}
+            >
+              Appliquer les filtres
+            </Button>
+          </Offcanvas.Body>
+        </Offcanvas>
+
+        {/* Listado de productos */}
+        {products.length === 0 && !loading ? (
+          <div className="text-center py-5">
+            <FaBoxOpen size={40} className="text-muted mb-3 opacity-50" />
+            <h6 className="fw-semibold text-dark">Aucun produit trouvé</h6>
+            <p className="text-muted small mb-3">
+              Essayez d&apos;ajuster vos filtres ou revenez plus tard.
+            </p>
+            {activeFiltersCount > 0 && (
+              <Button variant="outline-primary" size="sm" className="rounded-pill" onClick={clearFilters}>
+                Effacer les filtres
+              </Button>
+            )}
+          </div>
+        ) : (
+          <Row className={viewMode === 'grid' ? 'g-3 g-md-4' : 'g-3'}>
+            {products.map((product, index) => {
+              const isLast = index === products.length - 1;
+              return (
+                <Col
+                  key={product._id || index}
+                  ref={isLast ? lastProductRef : null}
+                  xs={12}
+                  sm={viewMode === 'grid' ? 6 : 12}
+                  lg={viewMode === 'grid' ? 4 : 12}
+                >
+                  <BoutiqueProductCard
+                    product={product}
+                    boutique={boutique}
+                    viewMode={viewMode}
+                  />
+                </Col>
+              );
+            })}
+          </Row>
+        )}
+
+        {loading && (
+          <div className="text-center py-4">
+            <Spinner animation="border" size="sm" style={{ color: themeColor }} />
+            <span className="ms-2 small text-muted">Chargement des produits...</span>
+          </div>
+        )}
+      </Card.Body>
+    </Card>
   );
 };
 
-export default BoutiqueProductsGrid;
+export default React.memo(BoutiqueProductsGrid);

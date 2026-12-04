@@ -4,9 +4,11 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Container, Row, Col, Card, Spinner, Tabs, Tab } from 'react-bootstrap';
+import BoutiqueProductsGrid from '../../components/boutique/BoutiqueProductsGrid';
+ 
 import { getBoutique } from '../../redux/actions/boutiqueAction';
 import NotFound from '../../components/NotFound';
-import BoutiqueProductsGrid from '../../components/boutique/BoutiqueProductsGrid';
+ 
 import { FaBoxOpen, FaInfoCircle } from 'react-icons/fa';
 import BoutiqueHeader from '../../components/boutique/BoutiqueHeader';
 

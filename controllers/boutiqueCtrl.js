@@ -1,19 +1,16 @@
-// 📂 controllers/boutiqueCtrl.js - VERSIÓN ARREGLADA
+// 📂 controllers/boutiqueCtrl.js
 const Boutique = require('../models/boutiqueModel');
-const BoutiqueProduct = require('../models/boutiqueProductModel'); // ✅ FIX 1: import añadido
+const BoutiqueProduct = require('../models/boutiqueProductModel');
 const Category = require('../models/categoryModel');
 const User = require('../models/userModel');
-
 const cloudinary = require('cloudinary').v2;
 
-// Configurar Cloudinary
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'dfjipgj2o',
   api_key: process.env.CLOUDINARY_API_KEY || '213981915435275',
   api_secret: process.env.CLOUDINARY_API_SECRET || 'wv_IiCM9zzhdiWDNXXo8HZi7wX4',
 });
 
-// Función para generar slug único
 const generateUniqueSlug = function (base) {
   if (!base) base = 'boutique';
 
@@ -31,37 +28,57 @@ const generateUniqueSlug = function (base) {
   return finalBase + '-' + timestamp + '-' + random;
 };
 
+const sanitizeImageArray = function (arr, prefix) {
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .filter(function (item) {
+      return item && typeof item.url === 'string' && item.url.trim() !== '';
+    })
+    .map(function (item, idx) {
+      return {
+        url: item.url.trim(),
+        public_id:
+          typeof item.public_id === 'string' && item.public_id.trim() !== ''
+            ? item.public_id.trim()
+            : (prefix || 'img') + '_' + Date.now() + '_' + idx,
+      };
+    });
+};
+
+const sanitizePaymentMethods = function (pm) {
+  var source = pm && typeof pm === 'object' ? pm : {};
+  var ccp = source.ccp && typeof source.ccp === 'object' ? source.ccp : {};
+  var enabled = Boolean(ccp.enabled);
+
+  return {
+    cod: source.cod !== undefined ? Boolean(source.cod) : true,
+    ccp: {
+      enabled: enabled,
+      rip: enabled ? String(ccp.rip || '').trim() : '',
+      baridimob: enabled ? String(ccp.baridimob || '').trim() : '',
+      holderName: enabled ? String(ccp.holderName || '').trim() : '',
+    },
+  };
+};
+
 const boutiqueCtrl = {
   // ============================================
   // CREATE BOUTIQUE
   // ============================================
   createBoutique: async function (req, res) {
     try {
-      console.log('🔵 Creando boutique');
-      console.log('📦 Body recibido:', JSON.stringify(req.body, null, 2));
-
-      var boutiqueData = req.body;
+      var boutiqueData = req.body || {};
       var user = req.user;
 
-      // Validación de campos requeridos
-      var requiredFields = ['nom_boutique', 'categorie'];
-      var missingFields = [];
-
-      for (var i = 0; i < requiredFields.length; i++) {
-        var field = requiredFields[i];
-        if (!boutiqueData[field]) {
-          missingFields.push(field);
-        }
-      }
-
-      if (missingFields.length > 0) {
+      var categoryInput = boutiqueData.categorie || boutiqueData.category;
+      if (!boutiqueData.nom_boutique || !categoryInput) {
         return res.status(400).json({
           success: false,
-          message: 'Champs requis manquants: ' + missingFields.join(', '),
+          message: 'Champs requis manquants: nom_boutique, categorie',
         });
       }
 
-      var userId = user._id || boutiqueData.user;
+      var userId = (user && user._id) || boutiqueData.user;
       if (!userId) {
         return res.status(400).json({
           success: false,
@@ -69,19 +86,13 @@ const boutiqueCtrl = {
         });
       }
 
-      // Manejo de imágenes según el plan
-      var images = boutiqueData.images || [];
+      var images = sanitizeImageArray(boutiqueData.images, 'logo');
+      var headerImages = sanitizeImageArray(boutiqueData.header_images, 'banner');
       var isFreePlan = boutiqueData.plan === 'gratuit';
-
-      // Lógica: todas requieren aprobación, gratuitas se activan automáticamente
       var isPendiente = true;
       var isActive = isFreePlan ? true : false;
 
-      console.log('📊 Plan:', boutiqueData.plan, '| Gratuito:', isFreePlan);
-      console.log('📊 Pendiente:', isPendiente, '| Activo:', isActive);
-
-      // Logo por defecto para plan gratuito
-      if (isFreePlan && (!images || images.length === 0)) {
+      if (isFreePlan && images.length === 0) {
         images = [
           {
             url: 'https://res.cloudinary.com/dfjipgj2o/image/upload/q_auto/f_auto/v1775747960/boutique_to7oea.jpg',
@@ -90,18 +101,16 @@ const boutiqueCtrl = {
         ];
       }
 
-      // Validar imágenes para planes pagos
-      if (!isFreePlan && (!images || images.length === 0)) {
+      if (!isFreePlan && images.length === 0) {
         return res.status(400).json({
           success: false,
           message: 'Au moins une image est requise pour les boutiques payantes',
         });
       }
 
-      // Verificar dominio único
       if (boutiqueData.domaine_boutique) {
         var existingBoutique = await Boutique.findOne({
-          domaine_boutique: boutiqueData.domaine_boutique,
+          domaine_boutique: boutiqueData.domaine_boutique.trim(),
         });
         if (existingBoutique) {
           return res.status(400).json({
@@ -111,7 +120,6 @@ const boutiqueCtrl = {
         }
       }
 
-      // Buscar o crear categoría "Boutiques"
       var boutiquesCategory = await Category.findOne({ slug: 'boutiques', level: 1 });
       if (!boutiquesCategory) {
         boutiquesCategory = await Category.create({
@@ -123,35 +131,18 @@ const boutiqueCtrl = {
         });
       }
 
-      // Generar slug único
       var slugBase = boutiqueData.domaine_boutique || boutiqueData.nom_boutique;
       var slug = generateUniqueSlug(slugBase);
-      var domaine_boutique = boutiqueData.domaine_boutique || slug;
+      var domaineBoutique = (boutiqueData.domaine_boutique || '').trim() || slug;
 
-      // Generar subCategory a partir de la categoría
-      var subCategory =
-        'boutique-' +
-        boutiqueData.categorie
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/[&]/g, 'et')
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '');
+      var descriptionValue =
+        typeof boutiqueData.description_boutique === 'string' &&
+        boutiqueData.description_boutique.trim() !== ''
+          ? boutiqueData.description_boutique.trim()
+          : 'Description de la boutique';
 
-      // ✅ FIX 4: description_boutique puede ser null/undefined
-      var descriptionValue = boutiqueData.description_boutique;
-      if (
-        !descriptionValue ||
-        typeof descriptionValue !== 'string' ||
-        descriptionValue.trim() === ''
-      ) {
-        descriptionValue = 'Description de la boutique';
-      }
-
-      // ✅ FIX 2: calcular date_fin (no date_expiration, que no existe en el schema)
       var dateFin = null;
-      var dateDebut = boutiqueData.date_debut || new Date();
+      var dateDebut = boutiqueData.date_debut ? new Date(boutiqueData.date_debut) : new Date();
 
       if (isFreePlan) {
         var daysToAdd = 5;
@@ -159,58 +150,43 @@ const boutiqueCtrl = {
         else if (boutiqueData.duree_abonnement === '3mois') daysToAdd = 90;
         else if (boutiqueData.duree_abonnement === '6mois') daysToAdd = 180;
         else if (boutiqueData.duree_abonnement === '1an') daysToAdd = 365;
-        else daysToAdd = 5;
 
         dateFin = new Date(dateDebut);
         dateFin.setDate(dateFin.getDate() + daysToAdd);
-      } else {
-        // Para pagos, se calcula según duree_abonnement cuando el admin confirme
-        dateFin = null;
       }
 
-      // ✅ FIX 3: montant_initial, montant_ttc, transaction_id NO están en el modelo.
-      // Si los necesitas, añádelos al modelo. Por ahora los omitimos para no ensuciar.
-      // Los mantengo como variables por si quieres loggearlos, pero NO se guardan.
-      var montantInitial = boutiqueData.montant_initial || 0;
-      var montantTtc = boutiqueData.montant_ttc || 0;
-      var transactionId = boutiqueData.transaction_id || 'TR-' + Date.now();
-
-      console.log('💳 Datos de pago (NO persistidos, faltan en modelo):', {
-        montantInitial,
-        montantTtc,
-        transactionId,
-      });
-
-      // Crear boutique con SOLO campos del schema
       var newBoutique = new Boutique({
         user: userId,
-        categorie: boutiqueData.categorie,
-        subCategory: boutiqueData.subCategory || subCategory,
-        articleType: boutiqueData.articleType || '',
         category: boutiquesCategory._id,
-        nom_boutique: boutiqueData.nom_boutique,
-        domaine_boutique: domaine_boutique,
+        categorie: String(categoryInput),
+        subCategory: boutiqueData.subCategory || 'boutiques',
+        articleType: boutiqueData.articleType || '',
+        nom_boutique: boutiqueData.nom_boutique.trim(),
+        domaine_boutique: domaineBoutique,
         slug: slug,
-        slogan_boutique: boutiqueData.slogan_boutique || '',
+        slogan_boutique: (boutiqueData.slogan_boutique || '').trim(),
         description_boutique: descriptionValue,
         images: images,
-        header_images: boutiqueData.header_images || [],
+        header_images: headerImages,
         plan: boutiqueData.plan || 'gratuit',
         duree_abonnement: boutiqueData.duree_abonnement || '1mois',
         date_debut: dateDebut,
-        date_fin: dateFin, // ✅ FIX 2
+        date_fin: dateFin,
         proprietaire: boutiqueData.proprietaire || {},
+        paymentMethods: sanitizePaymentMethods(boutiqueData.paymentMethods),
         reseaux_sociaux: boutiqueData.reseaux_sociaux || {},
         couleur_theme: boutiqueData.couleur_theme || '#2563eb',
+        montant_initial: Number(boutiqueData.montant_initial) || 0,
+        mois_offerts: Number(boutiqueData.mois_offerts) || 0,
+        montant_ttc: Number(boutiqueData.montant_ttc) || 0,
+        methode_paiement: isFreePlan ? '' : boutiqueData.methode_paiement || '',
+        client_nom: (boutiqueData.client_nom || '').trim(),
+        client_telephone: (boutiqueData.client_telephone || '').trim(),
         pendiente: isPendiente,
         isActive: isActive,
       });
 
       await newBoutique.save();
-
-      console.log('✅ Boutique creada:', newBoutique._id);
-      console.log('📊 Pendiente:', newBoutique.pendiente, '| Activo:', newBoutique.isActive);
-      console.log('📅 Date fin:', newBoutique.date_fin);
 
       var successMessage = isFreePlan
         ? 'Votre boutique gratuite a été créée. Elle sera visible après validation par un administrateur.'
@@ -225,14 +201,15 @@ const boutiqueCtrl = {
           domaine_boutique: newBoutique.domaine_boutique,
           slug: newBoutique.slug,
           images: newBoutique.images,
+          header_images: newBoutique.header_images,
           plan: newBoutique.plan,
           isActive: newBoutique.isActive,
           pendiente: newBoutique.pendiente,
-          date_fin: newBoutique.date_fin, // ✅ FIX 2
+          date_fin: newBoutique.date_fin,
         },
       });
     } catch (error) {
-      console.error('❌ Error:', error);
+      console.error('❌ Error en createBoutique:', error);
       res.status(500).json({ success: false, message: error.message });
     }
   },
@@ -246,8 +223,6 @@ const boutiqueCtrl = {
       var userId = req.user ? req.user._id : null;
       var userRole = req.user ? req.user.role : null;
 
-      console.log('🔍 Buscando boutique:', id);
-
       var boutique = await Boutique.findById(id)
         .populate('user', 'name username avatar email mobile')
         .lean();
@@ -260,57 +235,46 @@ const boutiqueCtrl = {
       var isOwner =
         userId && boutique.user && boutique.user._id.toString() === userId.toString();
 
-      // Boutique pendiente
-      if (boutique.pendiente === true) {
-        if (!isAdmin && !isOwner) {
-          return res.status(403).json({
-            success: false,
-            message: 'Cette boutique est en attente de validation.',
-          });
-        }
+      if (boutique.pendiente === true && !isAdmin && !isOwner) {
+        return res.status(403).json({
+          success: false,
+          message: 'Cette boutique est en attente de validation.',
+        });
       }
 
-      // Boutique inactiva (ya aprobada pero sin pago)
-      if (boutique.isActive === false && boutique.pendiente === false) {
-        if (!isAdmin && !isOwner) {
-          return res.status(403).json({
-            success: false,
-            message: "Cette boutique n'est pas encore active.",
-          });
-        }
+      if (boutique.isActive === false && boutique.pendiente === false && !isAdmin && !isOwner) {
+        return res.status(403).json({
+          success: false,
+          message: "Cette boutique n'est pas encore active.",
+        });
       }
 
       var followersCount = (boutique.followers || []).length;
       var likesCount = (boutique.likes || []).length;
       var produitsCount = (boutique.stats && boutique.stats.produits) || 0;
 
-      var isFollowing = false;
-      var isLiked = false;
+      var isFollowing = userId
+        ? (boutique.followers || []).some((f) => f.toString() === userId.toString())
+        : false;
+      var isLiked = userId
+        ? (boutique.likes || []).some((l) => l.toString() === userId.toString())
+        : false;
 
-      if (userId) {
-        isFollowing = (boutique.followers || []).some(
-          (f) => f.toString() === userId.toString()
-        );
-        isLiked = (boutique.likes || []).some(
-          (l) => l.toString() === userId.toString()
-        );
-      }
-
-      var boutiqueData = {
-        ...boutique,
-        followersCount: followersCount,
-        likesCount: likesCount,
-        stats: {
-          ...(boutique.stats || {}),
-          produits: produitsCount,
+      res.json({
+        success: true,
+        boutique: {
+          ...boutique,
+          followersCount: followersCount,
+          likesCount: likesCount,
+          stats: {
+            ...(boutique.stats || {}),
+            produits: produitsCount,
+          },
+          isFollowing: isFollowing,
+          isLiked: isLiked,
         },
-        isFollowing: isFollowing,
-        isLiked: isLiked,
-      };
-
-      res.json({ success: true, boutique: boutiqueData });
+      });
     } catch (error) {
-      console.error('❌ Error en getBoutique:', error);
       res.status(500).json({
         success: false,
         message: 'Erreur lors de la récupération de la boutique',
@@ -398,21 +362,21 @@ const boutiqueCtrl = {
           ? 'Boutique gratuite approuvée. Elle est déjà active et visible.'
           : 'Boutique approuvée. En attente de paiement pour activation.';
 
-          res.json({
-            success: true,
-            message: message,
-            boutique: {
-              _id: boutique._id,
-              nom_boutique: boutique.nom_boutique,
-              plan: boutique.plan,
-              pendiente: boutique.pendiente,
-              isActive: boutique.isActive,
-              user: boutique.user,          // ✅ AÑADIR
-              images: boutique.images,      // ✅ AÑADIR
-            },
-          });
+      res.json({
+        success: true,
+        message: message,
+        boutique: {
+          _id: boutique._id,
+          nom_boutique: boutique.nom_boutique,
+          plan: boutique.plan,
+          pendiente: boutique.pendiente,
+          isActive: boutique.isActive,
+          user: boutique.user,
+          images: boutique.images,
+          header_images: boutique.header_images,
+        },
+      });
     } catch (error) {
-      console.error('❌ Error en aprobarBoutique:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   },
@@ -526,7 +490,7 @@ const boutiqueCtrl = {
   updateBoutique: async function (req, res) {
     try {
       var id = req.params.boutiqueId;
-      var updateData = req.body;
+      var updateData = req.body || {};
       var user = req.user;
 
       var boutique = await Boutique.findById(id);
@@ -539,13 +503,22 @@ const boutiqueCtrl = {
         return res.status(403).json({ success: false, message: 'Non autorisé' });
       }
 
-      // Whitelist de campos actualizables (los del schema)
-      var allowedFields = [
+      if (updateData.images !== undefined) {
+        boutique.images = sanitizeImageArray(updateData.images, 'logo');
+      }
+      if (updateData.header_images !== undefined) {
+        boutique.header_images = sanitizeImageArray(updateData.header_images, 'banner');
+      }
+      if (updateData.paymentMethods !== undefined) {
+        boutique.paymentMethods = sanitizePaymentMethods(updateData.paymentMethods);
+      }
+
+      var directFields = [
         'nom_boutique',
         'slogan_boutique',
         'description_boutique',
-        'images',
-        'header_images',
+        'subCategory',
+        'articleType',
         'plan',
         'duree_abonnement',
         'date_debut',
@@ -553,9 +526,15 @@ const boutiqueCtrl = {
         'proprietaire',
         'reseaux_sociaux',
         'couleur_theme',
+        'montant_initial',
+        'mois_offerts',
+        'montant_ttc',
+        'methode_paiement',
+        'client_nom',
+        'client_telephone',
       ];
 
-      allowedFields.forEach(function (field) {
+      directFields.forEach(function (field) {
         if (updateData[field] !== undefined) {
           boutique[field] = updateData[field];
         }
@@ -582,8 +561,6 @@ const boutiqueCtrl = {
       const userId = req.user._id;
       const userRole = req.user.role;
 
-      console.log('🗑️ Eliminando boutique:', boutiqueId);
-
       const boutique = await Boutique.findById(boutiqueId);
       if (!boutique) {
         return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
@@ -601,11 +578,8 @@ const boutiqueCtrl = {
 
       const deletionErrors = [];
 
-      // 1. Eliminar productos de la boutique (✅ FIX 1: ya está importado)
       const products = await BoutiqueProduct.find({ boutique: boutiqueId });
-
       if (products.length > 0) {
-        console.log(`📦 Eliminando ${products.length} productos...`);
         for (const product of products) {
           if (product.images && product.images.length > 0) {
             for (const image of product.images) {
@@ -613,7 +587,7 @@ const boutiqueCtrl = {
                 try {
                   await cloudinary.uploader.destroy(image.public_id);
                 } catch (err) {
-                  deletionErrors.push(`Producto ${product._id}: ${err.message}`);
+                  deletionErrors.push(`Produit ${product._id}: ${err.message}`);
                 }
               }
             }
@@ -622,21 +596,20 @@ const boutiqueCtrl = {
         }
       }
 
-      // 2. Eliminar imágenes de la boutique
       if (boutique.images && boutique.images.length > 0) {
         for (const image of boutique.images) {
           if (image.public_id) {
             try {
               await cloudinary.uploader.destroy(image.public_id);
             } catch (err) {
-              deletionErrors.push(`Imagen boutique: ${err.message}`);
+              deletionErrors.push(`Logo boutique: ${err.message}`);
             }
           } else if (image.url && image.url.includes('cloudinary.com')) {
             try {
               const match = image.url.match(/\/upload\/(?:v\d+\/)?(.+?)\.\w+$/);
               if (match) await cloudinary.uploader.destroy(match[1]);
             } catch (err) {
-              deletionErrors.push(`Imagen boutique URL: ${err.message}`);
+              deletionErrors.push(`Logo boutique URL: ${err.message}`);
             }
           }
         }
@@ -648,13 +621,19 @@ const boutiqueCtrl = {
             try {
               await cloudinary.uploader.destroy(headerImage.public_id);
             } catch (err) {
-              deletionErrors.push(`Header image: ${err.message}`);
+              deletionErrors.push(`Image fond: ${err.message}`);
+            }
+          } else if (headerImage.url && headerImage.url.includes('cloudinary.com')) {
+            try {
+              const match = headerImage.url.match(/\/upload\/(?:v\d+\/)?(.+?)\.\w+$/);
+              if (match) await cloudinary.uploader.destroy(match[1]);
+            } catch (err) {
+              deletionErrors.push(`Image fond URL: ${err.message}`);
             }
           }
         }
       }
 
-      // 3. Limpiar referencias en usuarios
       if (boutique.followers && boutique.followers.length > 0) {
         try {
           await User.updateMany(
@@ -677,88 +656,78 @@ const boutiqueCtrl = {
         }
       }
 
-      // 4. Eliminar boutique
       await Boutique.findByIdAndDelete(boutiqueId);
-
-      const message =
-        deletionErrors.length > 0
-          ? `Boutique supprimée, mais avec quelques avertissements: ${deletionErrors.join(', ')}`
-          : 'Boutique supprimée avec succès';
 
       res.json({
         success: true,
-        message: message,
+        message:
+          deletionErrors.length > 0
+            ? `Boutique supprimée avec avertissements: ${deletionErrors.join(', ')}`
+            : 'Boutique supprimée avec succès',
         deletedBoutiqueId: boutiqueId,
         deletedProductsCount: products.length,
         warnings: deletionErrors.length > 0 ? deletionErrors : undefined,
       });
     } catch (error) {
-      console.error('❌ Error en deleteBoutique:', error);
       res.status(500).json({ success: false, message: error.message });
     }
   },
 
   // ============================================
-  // FILTER BOUTIQUES (Home)
+  // FILTER BOUTIQUES
   // ============================================
-// ============================================
-// FILTER BOUTIQUES (Home)
-// ============================================
-filterBoutiques: async function (req, res) {
-  try {
-    var page = parseInt(req.query.page) || 1;
-    var limit = parseInt(req.query.limit) || 12;
-    var skip = (page - 1) * limit;
+  filterBoutiques: async function (req, res) {
+    try {
+      var page = parseInt(req.query.page) || 1;
+      var limit = parseInt(req.query.limit) || 12;
+      var skip = (page - 1) * limit;
 
-    var user = req.user;
-    var filter = { isActive: true };
+      var user = req.user;
+      var filter = { isActive: true };
 
-    // Público: solo aprobadas
-    if (!user || (user.role !== 'admin' && user.role !== 'moderator')) {
-      filter.pendiente = false;
+      if (!user || (user.role !== 'admin' && user.role !== 'moderator')) {
+        filter.pendiente = false;
+      }
+
+      if (
+        req.query.category &&
+        req.query.category !== 'all' &&
+        req.query.category !== 'boutiques'
+      ) {
+        filter.categorie = req.query.category;
+      }
+
+      if (req.query.subCategory) {
+        filter.subCategory = req.query.subCategory;
+      }
+      if (req.query.plan) {
+        filter.plan = req.query.plan;
+      }
+      if (req.query.wilaya) {
+        filter['proprietaire.wilaya'] = req.query.wilaya;
+      }
+
+      var boutiques = await Boutique.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('user', 'name username avatar')
+        .lean();
+
+      var total = await Boutique.countDocuments(filter);
+
+      res.json({
+        success: true,
+        boutiques: boutiques,
+        total: total,
+        page: page,
+        hasMore: skip + boutiques.length < total,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
     }
+  },
 
-    // ✅ FIX: NO filtrar por 'categorie' cuando el param es 'boutiques'
-    //    (es la categoría "contenedora" del Home, no la categoría real de la boutique)
-    if (
-      req.query.category &&
-      req.query.category !== 'all' &&
-      req.query.category !== 'boutiques'   // ← ESTA línea es la clave
-    ) {
-      filter.categorie = req.query.category;
-    }
-
-    // Filtros opcionales extra
-    if (req.query.subCategory) {
-      filter.subCategory = req.query.subCategory;
-    }
-    if (req.query.plan) {
-      filter.plan = req.query.plan;
-    }
-    if (req.query.wilaya) {
-      filter['proprietaire.wilaya'] = req.query.wilaya;
-    }
-
-    var boutiques = await Boutique.find(filter)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate('user', 'name username avatar')
-      .lean();
-
-    var total = await Boutique.countDocuments(filter);
-
-    res.json({
-      success: true,
-      boutiques: boutiques,
-      total: total,
-      page: page,
-      hasMore: skip + boutiques.length < total,
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-},
   // ============================================
   // ADD VIEW
   // ============================================
@@ -766,7 +735,7 @@ filterBoutiques: async function (req, res) {
     try {
       var boutiqueId = req.params.boutiqueId;
       var userId = req.user ? req.user._id : null;
-      var ip = req.ip || req.connection.remoteAddress;
+      var ip = req.ip || (req.connection && req.connection.remoteAddress);
       var sessionId = req.sessionID;
       var viewerId = userId ? userId.toString() : sessionId || ip;
 
@@ -782,13 +751,9 @@ filterBoutiques: async function (req, res) {
         return view.timestamp && view.timestamp > oneDayAgo;
       });
 
-      var existingView = null;
-      for (var i = 0; i < boutique.viewHistory.length; i++) {
-        if (boutique.viewHistory[i].viewerId === viewerId) {
-          existingView = boutique.viewHistory[i];
-          break;
-        }
-      }
+      var existingView = boutique.viewHistory.find(function (v) {
+        return v.viewerId === viewerId;
+      });
 
       if (!existingView) {
         boutique.viewHistory.push({
@@ -896,16 +861,16 @@ filterBoutiques: async function (req, res) {
         return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
       }
 
-      var followersCount = boutique.followers ? boutique.followers.length : 0;
-      var userFollowing = false;
+      var userFollowing =
+        req.user && req.user._id
+          ? (boutique.followers || []).some((id) => id.toString() === req.user._id.toString())
+          : false;
 
-      if (req.user && req.user._id) {
-        userFollowing = (boutique.followers || []).some(
-          (id) => id.toString() === req.user._id.toString()
-        );
-      }
-
-      res.json({ success: true, followersCount: followersCount, userFollowing: userFollowing });
+      res.json({
+        success: true,
+        followersCount: (boutique.followers || []).length,
+        userFollowing: userFollowing,
+      });
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
     }
@@ -923,16 +888,16 @@ filterBoutiques: async function (req, res) {
         return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
       }
 
-      var likesCount = boutique.likes ? boutique.likes.length : 0;
-      var userLiked = false;
+      var userLiked =
+        req.user && req.user._id
+          ? (boutique.likes || []).some((id) => id.toString() === req.user._id.toString())
+          : false;
 
-      if (req.user && req.user._id) {
-        userLiked = (boutique.likes || []).some(
-          (id) => id.toString() === req.user._id.toString()
-        );
-      }
-
-      res.json({ success: true, likesCount: likesCount, userLiked: userLiked });
+      res.json({
+        success: true,
+        likesCount: (boutique.likes || []).length,
+        userLiked: userLiked,
+      });
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
     }
@@ -944,7 +909,7 @@ filterBoutiques: async function (req, res) {
   updateBoutiqueHeaderImages: async function (req, res) {
     try {
       const boutiqueId = req.params.boutiqueId;
-      const headerImages = req.body.header_images || req.body.images || [];
+      const rawHeaders = req.body.header_images || req.body.images || [];
       const user = req.user;
 
       if (!user) {
@@ -956,251 +921,265 @@ filterBoutiques: async function (req, res) {
         return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
       }
 
-      if (boutique.user.toString() !== user._id.toString()) {
+      const isAdmin = user.role === 'admin' || user.role === 'moderator';
+      if (boutique.user.toString() !== user._id.toString() && !isAdmin) {
         return res.status(403).json({ success: false, message: 'Non autorisé' });
       }
 
-      if (!Array.isArray(headerImages)) {
-        return res.status(400).json({ success: false, message: 'header_images doit être un tableau' });
+      if (!Array.isArray(rawHeaders)) {
+        return res.status(400).json({
+          success: false,
+          message: 'header_images doit être un tableau',
+        });
       }
 
-      var hasFiles = headerImages.some((img) => img.file);
-      if (hasFiles) {
+      if (rawHeaders.some((img) => img && img.file)) {
         return res.status(400).json({
           success: false,
           message: "Les images doivent être téléchargées avant d'être envoyées au serveur",
         });
       }
 
-      var finalHeaderImages = headerImages.map((img) => {
-        if (typeof img === 'string') return { url: img, public_id: null };
-        return {
-          url: img.url || img.secure_url,
-          public_id: img.public_id || null,
-          alt: img.alt || 'Header image',
-        };
-      });
-
-      boutique.header_images = finalHeaderImages;
+      boutique.header_images = sanitizeImageArray(rawHeaders, 'banner');
       await boutique.save();
 
       res.json({
         success: true,
-        message: 'Images mises à jour',
+        message: 'Images de fond mises à jour',
         header_images: boutique.header_images,
+        boutique: boutique,
       });
     } catch (error) {
-      console.error('❌ Error en updateBoutiqueHeaderImages:', error);
-      res.status(500).json({ success: false, message: error.message || 'Erreur serveur' });
+      res.status(500).json({ success: false, message: error.message });
     }
   },
 
-  // ============================================
-  // DELETE BOUTIQUE HEADER IMAGE
-  // ============================================
-  deleteBoutiqueHeaderImage: async function (req, res) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  filterBoutiques: async function (req, res) {
     try {
-      var boutiqueId = req.params.boutiqueId;
-      var imageId = req.params.imageId;
+      var page = parseInt(req.query.page) || 1;
+      var limit = parseInt(req.query.limit) || 12;
+      var skip = (page - 1) * limit;
+
       var user = req.user;
+      var filter = { isActive: true };
 
-      var boutique = await Boutique.findById(boutiqueId);
+      if (!user || (user.role !== 'admin' && user.role !== 'moderator')) {
+        filter.pendiente = false;
+      }
+
+      if (
+        req.query.category &&
+        req.query.category !== 'all' &&
+        req.query.category !== 'boutiques'
+      ) {
+        filter.categorie = req.query.category;
+      }
+
+      if (req.query.subCategory) {
+        filter.subCategory = req.query.subCategory;
+      }
+      if (req.query.plan) {
+        filter.plan = req.query.plan;
+      }
+      if (req.query.wilaya) {
+        filter['proprietaire.wilaya'] = req.query.wilaya;
+      }
+
+      var boutiques = await Boutique.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('user', 'name username avatar')
+        .lean();
+
+      var total = await Boutique.countDocuments(filter);
+
+      res.json({
+        success: true,
+        boutiques: boutiques,
+        total: total,
+        page: page,
+        hasMore: skip + boutiques.length < total,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  getUserBoutiques: async function (req, res) {
+    try {
+      var user = req.user;
+      var boutiques = await Boutique.find({ user: user._id })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      res.json({ success: true, boutiques: boutiques });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  // ============================================
+  // 2. RUTAS DE ADMIN
+  // ============================================
+  getBoutiquesPendientes: async function (req, res) {
+    try {
+      var page = parseInt(req.query.page) || 1;
+      var limit = parseInt(req.query.limit) || 10;
+      var skip = (page - 1) * limit;
+
+      if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'moderator')) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      var query = { pendiente: true };
+      var total = await Boutique.countDocuments(query);
+      var boutiques = await Boutique.find(query)
+        .populate('user', 'username email name')
+        .sort('-createdAt')
+        .skip(skip)
+        .limit(limit)
+        .lean();
+
+      res.json({
+        success: true,
+        boutiques: boutiques,
+        total: total,
+        page: page,
+        totalPages: Math.ceil(total / limit),
+        hasMore: skip + boutiques.length < total,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  getBoutiquesPendientesCount: async function (req, res) {
+    try {
+      if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'moderator')) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      var count = await Boutique.countDocuments({ pendiente: true });
+      res.json({ success: true, count: count });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  getBoutiquesAprobadas: async function (req, res) {
+    try {
+      var page = parseInt(req.query.page) || 1;
+      var limit = parseInt(req.query.limit) || 10;
+      var skip = (page - 1) * limit;
+
+      if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'moderator')) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      var query = { pendiente: false };
+      var total = await Boutique.countDocuments(query);
+      var boutiques = await Boutique.find(query)
+        .populate('user', 'username email name')
+        .sort('-createdAt')
+        .skip(skip)
+        .limit(limit)
+        .lean();
+
+      res.json({
+        success: true,
+        boutiques: boutiques,
+        total: total,
+        page: page,
+        totalPages: Math.ceil(total / limit),
+        hasMore: skip + boutiques.length < total,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  aprobarBoutique: async function (req, res) {
+    try {
+      var id = req.params.id;
+
+      if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'moderator')) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      var boutique = await Boutique.findById(id);
       if (!boutique) {
         return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
       }
 
-      if (boutique.user.toString() !== user._id.toString()) {
-        return res.status(403).json({
-          success: false,
-          message: 'Non autorisé à modifier cette boutique',
-        });
+      if (!boutique.pendiente) {
+        return res.status(400).json({ success: false, message: 'Déjà approuvée' });
       }
 
-      var imageToDelete = null;
-      var imageIndex = -1;
-
-      for (var i = 0; i < boutique.header_images.length; i++) {
-        var img = boutique.header_images[i];
-        if (img._id && img._id.toString() === imageId) {
-          imageToDelete = img;
-          imageIndex = i;
-          break;
-        }
-        if (img.public_id === imageId) {
-          imageToDelete = img;
-          imageIndex = i;
-          break;
-        }
+      boutique.pendiente = false;
+      if (boutique.plan === 'gratuit') {
+        boutique.isActive = true;
       }
-
-      if (!imageToDelete) {
-        return res.status(404).json({ success: false, message: 'Image non trouvée' });
-      }
-
-      if (imageToDelete.public_id) {
-        try {
-          await cloudinary.uploader.destroy(imageToDelete.public_id);
-        } catch (cloudinaryErr) {
-          console.warn('⚠️ No se pudo eliminar de Cloudinary:', cloudinaryErr.message);
-        }
-      }
-
-      boutique.header_images = boutique.header_images.filter((_, idx) => idx !== imageIndex);
       await boutique.save();
 
-      res.json({
-        success: true,
-        message: 'Image supprimée avec succès',
-        header_images: boutique.header_images,
-      });
-    } catch (error) {
-      console.error('❌ Error en deleteBoutiqueHeaderImage:', error);
-      res.status(500).json({ success: false, message: error.message });
-    }
-  },
-
-  // ============================================
-  // CHECK FOLLOW
-  // ============================================
-  checkFollowBoutique: async function (req, res) {
-    try {
-      const userId = req.user._id;
-      const boutiqueId = req.params.boutiqueId;
-
-      const boutique = await Boutique.findById(boutiqueId).select('followers');
-      if (!boutique) {
-        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
-      }
-
-      const following = (boutique.followers || []).some(
-        (id) => id.toString() === userId.toString()
-      );
-
-      res.json({ success: true, following: following });
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  },
-
-  // ============================================
-  // CHECK LIKE
-  // ============================================
-  checkLikeBoutique: async function (req, res) {
-    try {
-      const userId = req.user._id;
-      const boutiqueId = req.params.boutiqueId;
-
-      const boutique = await Boutique.findById(boutiqueId).select('likes');
-      if (!boutique) {
-        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
-      }
-
-      const liked = (boutique.likes || []).some(
-        (id) => id.toString() === userId.toString()
-      );
-
-      res.json({ success: true, liked: liked });
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  },
-
-  // ============================================
-  // GET VIEWERS LIST
-  // ============================================
-  getViewersList: async function (req, res) {
-    try {
-      const boutiqueId = req.params.boutiqueId;
-
-      const boutique = await Boutique.findById(boutiqueId).select('viewHistory');
-      if (!boutique) {
-        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
-      }
-
-      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const recentViews = (boutique.viewHistory || []).filter(
-        (v) => v.timestamp && v.timestamp > oneDayAgo
-      );
-
-      const seenIds = {};
-      const viewerIds = [];
-      recentViews.forEach((v) => {
-        if (!seenIds[v.viewerId]) {
-          seenIds[v.viewerId] = true;
-          viewerIds.push(v.viewerId);
-        }
-      });
-
-      let viewers = [];
-      if (viewerIds.length > 0) {
-        viewers = await User.find(
-          { _id: { $in: viewerIds } },
-          'name username avatar email'
-        ).lean();
-      }
-
-      res.json({ success: true, viewers: viewers, count: viewers.length });
-    } catch (error) {
-      console.error('❌ Error en getViewersList:', error);
-      res.status(500).json({ success: false, message: error.message });
-    }
-  },
-
-  // ============================================
-  // GET FOLLOWERS LIST
-  // ============================================
-  getFollowersList: async function (req, res) {
-    try {
-      const boutiqueId = req.params.boutiqueId;
-
-      const boutique = await Boutique.findById(boutiqueId)
-        .select('followers nom_boutique')
-        .populate('followers', 'name username avatar email');
-
-      if (!boutique) {
-        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
-      }
+      var message =
+        boutique.plan === 'gratuit'
+          ? 'Boutique gratuite approuvée. Elle est déjà active et visible.'
+          : 'Boutique approuvée. En attente de paiement pour activation.';
 
       res.json({
         success: true,
-        followers: boutique.followers || [],
-        count: (boutique.followers || []).length,
-        boutique: { id: boutique._id, nom: boutique.nom_boutique },
+        message: message,
+        boutique: {
+          _id: boutique._id,
+          nom_boutique: boutique.nom_boutique,
+          plan: boutique.plan,
+          pendiente: boutique.pendiente,
+          isActive: boutique.isActive,
+          user: boutique.user,
+          images: boutique.images,
+          header_images: boutique.header_images,
+        },
       });
     } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
+      res.status(500).json({ success: false, error: error.message });
     }
   },
 
-  // ============================================
-  // GET LIKES LIST
-  // ============================================
-  getLikesList: async function (req, res) {
+  rechazarBoutique: async function (req, res) {
     try {
-      const boutiqueId = req.params.boutiqueId;
+      var id = req.params.id;
 
-      const boutique = await Boutique.findById(boutiqueId)
-        .select('likes nom_boutique')
-        .populate('likes', 'name username avatar email');
+      if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'moderator')) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
 
+      var boutique = await Boutique.findByIdAndDelete(id);
       if (!boutique) {
         return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
       }
 
-      res.json({
-        success: true,
-        likes: boutique.likes || [],
-        count: (boutique.likes || []).length,
-        boutique: { id: boutique._id, nom: boutique.nom_boutique },
-      });
+      res.json({ success: true, message: 'Boutique rejetée et supprimée' });
     } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
+      res.status(500).json({ success: false, error: error.message });
     }
   },
 
-  // ============================================
-  // ACTIVAR BOUTIQUE DE PAGO (Admin)
-  // ============================================
   activarBoutiquePago: async function (req, res) {
     try {
       var id = req.params.id;
@@ -1214,35 +1193,858 @@ filterBoutiques: async function (req, res) {
         return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
       }
 
-      if (boutique.plan === 'gratuit') {
-        return res.status(400).json({
-          success: false,
-          message: 'Les boutiques gratuites sont automatiquement activées',
-        });
-      }
-
-      if (boutique.isActive === true) {
-        return res.status(400).json({ success: false, message: 'Déjà activée' });
-      }
-
+      var startDate = req.body && req.body.date_debut ? new Date(req.body.date_debut) : new Date();
+      boutique.pendiente = false;
       boutique.isActive = true;
+      boutique.date_debut = startDate;
+      boutique.date_fin = computeSubscriptionEndDate(
+        startDate,
+        boutique.plan,
+        boutique.duree_abonnement,
+        boutique.mois_offerts
+      );
+
+      if (req.body && req.body.methode_paiement) {
+        boutique.methode_paiement = String(req.body.methode_paiement).trim();
+      }
+
       await boutique.save();
 
       res.json({
         success: true,
-        message: 'Boutique activée avec succès après confirmation du paiement',
-        boutique: {
-          _id: boutique._id,
-          nom_boutique: boutique.nom_boutique,
-          plan: boutique.plan,
-          isActive: boutique.isActive,
-        },
+        message: 'Paiement confirmé et boutique activée',
+        boutique: boutique,
       });
     } catch (error) {
-      console.error('❌ Error en activarBoutiquePago:', error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  updateAdminBoutiqueStatus: async function (req, res) {
+    try {
+      var id = req.params.id;
+      var isActive = Boolean(req.body.isActive);
+
+      if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'moderator')) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      var boutique = await Boutique.findById(id);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      boutique.isActive = isActive;
+      await boutique.save();
+
+      res.json({
+        success: true,
+        message: isActive ? 'Boutique activée' : 'Boutique désactivée',
+        boutique: { _id: boutique._id, isActive: boutique.isActive },
+      });
+    } catch (error) {
       res.status(500).json({ success: false, error: error.message });
     }
   },
+
+  // ============================================
+  // 3. RUTAS DE VERIFICACIÓN (check)
+  // ============================================
+  checkFollowBoutique: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var userId = req.user && req.user._id ? req.user._id.toString() : null;
+
+      var boutique = await Boutique.findById(boutiqueId).select('followers');
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var followers = boutique.followers || [];
+      var isFollowing = userId
+        ? followers.some(function (id) {
+            return id.toString() === userId;
+          })
+        : false;
+
+      res.json({
+        success: true,
+        following: isFollowing,
+        isFollowing: isFollowing,
+        followersCount: followers.length,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  checkLikeBoutique: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var userId = req.user && req.user._id ? req.user._id.toString() : null;
+
+      var boutique = await Boutique.findById(boutiqueId).select('likes');
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var likes = boutique.likes || [];
+      var isLiked = userId
+        ? likes.some(function (id) {
+            return id.toString() === userId;
+          })
+        : false;
+
+      res.json({
+        success: true,
+        liked: isLiked,
+        isLiked: isLiked,
+        likesCount: likes.length,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  // ============================================
+  // 4. RUTAS DE LISTAS (followers, likes, viewers)
+  // ============================================
+  getBoutiqueFollowers: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var boutique = await Boutique.findById(boutiqueId).select('followers');
+
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var followers = boutique.followers || [];
+      var userFollowing =
+        req.user && req.user._id
+          ? followers.some(function (id) {
+              return id.toString() === req.user._id.toString();
+            })
+          : false;
+
+      res.json({
+        success: true,
+        followersCount: followers.length,
+        userFollowing: userFollowing,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  getBoutiqueLikes: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var boutique = await Boutique.findById(boutiqueId).select('likes');
+
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var likes = boutique.likes || [];
+      var userLiked =
+        req.user && req.user._id
+          ? likes.some(function (id) {
+              return id.toString() === req.user._id.toString();
+            })
+          : false;
+
+      res.json({
+        success: true,
+        likesCount: likes.length,
+        userLiked: userLiked,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  getViewersList: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var boutique = await Boutique.findById(boutiqueId)
+        .select('views viewHistory')
+        .lean();
+
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var history = Array.isArray(boutique.viewHistory) ? boutique.viewHistory : [];
+      res.json({
+        success: true,
+        views: boutique.views || 0,
+        viewersCount: history.length,
+        viewers: history,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  getFollowersList: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var boutique = await Boutique.findById(boutiqueId)
+        .populate('followers', 'name username avatar')
+        .select('followers')
+        .lean();
+
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var followers = Array.isArray(boutique.followers) ? boutique.followers : [];
+      res.json({
+        success: true,
+        followers: followers,
+        count: followers.length,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  getLikesList: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var boutique = await Boutique.findById(boutiqueId)
+        .populate('likes', 'name username avatar')
+        .select('likes')
+        .lean();
+
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var likes = Array.isArray(boutique.likes) ? boutique.likes : [];
+      res.json({
+        success: true,
+        likes: likes,
+        count: likes.length,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  // ============================================
+  // 5. RUTAS CRUD
+  // ============================================
+  createBoutique: async function (req, res) {
+    try {
+      var boutiqueData = req.body || {};
+      var user = req.user;
+
+      var categoryInput = boutiqueData.categorie || boutiqueData.category;
+      if (!boutiqueData.nom_boutique || !categoryInput) {
+        return res.status(400).json({
+          success: false,
+          message: 'Champs requis manquants: nom_boutique, categorie',
+        });
+      }
+
+      var userId = (user && user._id) || boutiqueData.user;
+      if (!userId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Utilisateur non identifié',
+        });
+      }
+
+      var images = sanitizeImageArray(boutiqueData.images, 'logo');
+      var headerImages = sanitizeImageArray(boutiqueData.header_images, 'banner');
+      var isFreePlan = boutiqueData.plan === 'gratuit';
+      var isPendiente = true;
+      var isActive = isFreePlan ? true : false;
+
+      if (isFreePlan && images.length === 0) {
+        images = [
+          {
+            url: 'https://res.cloudinary.com/dfjipgj2o/image/upload/q_auto/f_auto/v1775747960/boutique_to7oea.jpg',
+            public_id: 'default_logo_free',
+          },
+        ];
+      }
+
+      if (!isFreePlan && images.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Au moins une image est requise pour les boutiques payantes',
+        });
+      }
+
+      if (boutiqueData.domaine_boutique) {
+        var existingBoutique = await Boutique.findOne({
+          domaine_boutique: boutiqueData.domaine_boutique.trim(),
+        });
+        if (existingBoutique) {
+          return res.status(400).json({
+            success: false,
+            message: 'Ce domaine est déjà utilisé',
+          });
+        }
+      }
+
+      var boutiquesCategory = await Category.findOne({ slug: 'boutiques', level: 1 });
+      if (!boutiquesCategory) {
+        boutiquesCategory = await Category.create({
+          name: 'Boutiques',
+          slug: 'boutiques',
+          level: 1,
+          description: 'Toutes les boutiques du marketplace',
+          isActive: true,
+        });
+      }
+
+      var slugBase = boutiqueData.domaine_boutique || boutiqueData.nom_boutique;
+      var slug = generateUniqueSlug(slugBase);
+      var domaineBoutique = (boutiqueData.domaine_boutique || '').trim() || slug;
+
+      var descriptionValue =
+        typeof boutiqueData.description_boutique === 'string' &&
+        boutiqueData.description_boutique.trim() !== ''
+          ? boutiqueData.description_boutique.trim()
+          : 'Description de la boutique';
+
+      var dateDebut = boutiqueData.date_debut ? new Date(boutiqueData.date_debut) : new Date();
+      var dateFin = isFreePlan
+        ? computeSubscriptionEndDate(
+            dateDebut,
+            boutiqueData.plan,
+            boutiqueData.duree_abonnement,
+            boutiqueData.mois_offerts
+          )
+        : null;
+
+      var newBoutique = new Boutique({
+        user: userId,
+        category: boutiquesCategory._id,
+        categorie: String(categoryInput),
+        subCategory: boutiqueData.subCategory || 'boutiques',
+        articleType: boutiqueData.articleType || '',
+        nom_boutique: boutiqueData.nom_boutique.trim(),
+        domaine_boutique: domaineBoutique,
+        slug: slug,
+        slogan_boutique: (boutiqueData.slogan_boutique || '').trim(),
+        description_boutique: descriptionValue,
+        images: images,
+        header_images: headerImages,
+        plan: boutiqueData.plan || 'gratuit',
+        duree_abonnement: boutiqueData.duree_abonnement || '1mois',
+        date_debut: dateDebut,
+        date_fin: dateFin,
+        proprietaire: boutiqueData.proprietaire || {},
+        paymentMethods: sanitizePaymentMethods(boutiqueData.paymentMethods),
+        reseaux_sociaux: boutiqueData.reseaux_sociaux || {},
+        couleur_theme: boutiqueData.couleur_theme || '#2563eb',
+        montant_initial: Number(boutiqueData.montant_initial) || 0,
+        mois_offerts: Number(boutiqueData.mois_offerts) || 0,
+        montant_ttc: Number(boutiqueData.montant_ttc) || 0,
+        methode_paiement: isFreePlan ? '' : boutiqueData.methode_paiement || '',
+        client_nom: (boutiqueData.client_nom || '').trim(),
+        client_telephone: (boutiqueData.client_telephone || '').trim(),
+        pendiente: isPendiente,
+        isActive: isActive,
+      });
+
+      await newBoutique.save();
+
+      var successMessage = isFreePlan
+        ? 'Votre boutique gratuite a été créée. Elle sera visible après validation par un administrateur.'
+        : 'Votre boutique a été créée. Elle sera activée après validation et confirmation de paiement.';
+
+      res.status(201).json({
+        success: true,
+        message: successMessage,
+        boutique: newBoutique,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  updateBoutique: async function (req, res) {
+    try {
+      var id = req.params.boutiqueId;
+      var updateData = req.body || {};
+      var user = req.user;
+
+      var boutique = await Boutique.findById(id);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var isAdmin = user.role === 'admin' || user.role === 'moderator';
+      if (boutique.user.toString() !== user._id.toString() && !isAdmin) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      if (updateData.images !== undefined) {
+        boutique.images = sanitizeImageArray(updateData.images, 'logo');
+      }
+      if (updateData.header_images !== undefined) {
+        boutique.header_images = sanitizeImageArray(updateData.header_images, 'banner');
+      }
+      if (updateData.paymentMethods !== undefined) {
+        boutique.paymentMethods = sanitizePaymentMethods(updateData.paymentMethods);
+      }
+
+      var directFields = [
+        'nom_boutique',
+        'slogan_boutique',
+        'description_boutique',
+        'subCategory',
+        'articleType',
+        'plan',
+        'duree_abonnement',
+        'date_debut',
+        'date_fin',
+        'proprietaire',
+        'reseaux_sociaux',
+        'couleur_theme',
+        'montant_initial',
+        'mois_offerts',
+        'montant_ttc',
+        'methode_paiement',
+        'client_nom',
+        'client_telephone',
+      ];
+
+      directFields.forEach(function (field) {
+        if (updateData[field] !== undefined) {
+          boutique[field] = updateData[field];
+        }
+      });
+
+      await boutique.save();
+
+      res.json({
+        success: true,
+        message: 'Boutique mise à jour',
+        boutique: boutique,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  deleteBoutique: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var userId = req.user._id;
+      var userRole = req.user.role;
+
+      var boutique = await Boutique.findById(boutiqueId);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var isOwner = boutique.user.toString() === userId.toString();
+      var isAdmin = userRole === 'admin' || userRole === 'moderator';
+
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({
+          success: false,
+          message: 'Non autorisé à supprimer cette boutique',
+        });
+      }
+
+      var deletionErrors = [];
+
+      var products = await BoutiqueProduct.find({ boutique: boutiqueId });
+      if (products.length > 0) {
+        for (var i = 0; i < products.length; i++) {
+          var product = products[i];
+          if (product.images && product.images.length > 0) {
+            for (var j = 0; j < product.images.length; j++) {
+              var prodImg = product.images[j];
+              if (prodImg.public_id) {
+                try {
+                  await cloudinary.uploader.destroy(prodImg.public_id);
+                } catch (err) {
+                  deletionErrors.push('Produit ' + product._id + ': ' + err.message);
+                }
+              }
+            }
+          }
+          await BoutiqueProduct.findByIdAndDelete(product._id);
+        }
+      }
+
+      var allImages = []
+        .concat(boutique.images || [])
+        .concat(boutique.header_images || []);
+
+      for (var k = 0; k < allImages.length; k++) {
+        var img = allImages[k];
+        if (img && img.public_id) {
+          try {
+            await cloudinary.uploader.destroy(img.public_id);
+          } catch (err) {
+            deletionErrors.push('Image: ' + err.message);
+          }
+        }
+      }
+
+      if (boutique.followers && boutique.followers.length > 0) {
+        try {
+          await User.updateMany(
+            { _id: { $in: boutique.followers } },
+            { $pull: { followingBoutiques: boutiqueId } }
+          );
+        } catch (err) {
+          deletionErrors.push('Followers: ' + err.message);
+        }
+      }
+
+      if (boutique.likes && boutique.likes.length > 0) {
+        try {
+          await User.updateMany(
+            { _id: { $in: boutique.likes } },
+            { $pull: { likedBoutiques: boutiqueId } }
+          );
+        } catch (err) {
+          deletionErrors.push('Likes: ' + err.message);
+        }
+      }
+
+      await Boutique.findByIdAndDelete(boutiqueId);
+
+      res.json({
+        success: true,
+        message:
+          deletionErrors.length > 0
+            ? 'Boutique supprimée avec avertissements: ' + deletionErrors.join(', ')
+            : 'Boutique supprimée avec succès',
+        deletedBoutiqueId: boutiqueId,
+        deletedProductsCount: products.length,
+        warnings: deletionErrors.length > 0 ? deletionErrors : undefined,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  // ============================================
+  // 6. RUTAS DE IMÁGENES DE CABECERA
+  // ============================================
+  updateBoutiqueHeaderImages: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var rawHeaders = req.body.header_images || req.body.images || [];
+      var user = req.user;
+
+      if (!user) {
+        return res.status(401).json({ success: false, message: 'Utilisateur non authentifié' });
+      }
+
+      var boutique = await Boutique.findById(boutiqueId);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var isAdmin = user.role === 'admin' || user.role === 'moderator';
+      if (boutique.user.toString() !== user._id.toString() && !isAdmin) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      if (!Array.isArray(rawHeaders)) {
+        return res.status(400).json({
+          success: false,
+          message: 'header_images doit être un tableau',
+        });
+      }
+
+      if (rawHeaders.some(function (img) { return img && img.file; })) {
+        return res.status(400).json({
+          success: false,
+          message: "Les images doivent être téléchargées avant d'être envoyées au serveur",
+        });
+      }
+
+      boutique.header_images = sanitizeImageArray(rawHeaders, 'banner');
+      await boutique.save();
+
+      res.json({
+        success: true,
+        message: 'Images de fond mises à jour',
+        header_images: boutique.header_images,
+        boutique: boutique,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  deleteBoutiqueHeaderImage: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var imageId = req.params.imageId;
+      var user = req.user;
+
+      if (!user) {
+        return res.status(401).json({ success: false, message: 'Utilisateur non authentifié' });
+      }
+
+      var boutique = await Boutique.findById(boutiqueId);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var isAdmin = user.role === 'admin' || user.role === 'moderator';
+      if (boutique.user.toString() !== user._id.toString() && !isAdmin) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      var currentHeaders = Array.isArray(boutique.header_images) ? boutique.header_images : [];
+      var target = currentHeaders.find(function (img, idx) {
+        return (
+          (img._id && img._id.toString() === imageId) ||
+          img.public_id === imageId ||
+          String(idx) === String(imageId)
+        );
+      });
+
+      if (!target) {
+        return res.status(404).json({ success: false, message: 'Image de fond non trouvée' });
+      }
+
+      if (target.public_id) {
+        try {
+          await cloudinary.uploader.destroy(target.public_id);
+        } catch (err) {
+          console.error('Error borrando header en Cloudinary:', err.message);
+        }
+      }
+
+      boutique.header_images = currentHeaders.filter(function (img, idx) {
+        var matchesId = img._id && img._id.toString() === imageId;
+        var matchesPublicId = img.public_id && img.public_id === imageId;
+        var matchesIndex = String(idx) === String(imageId);
+        return !matchesId && !matchesPublicId && !matchesIndex;
+      });
+
+      await boutique.save();
+
+      res.json({
+        success: true,
+        message: 'Image de fond supprimée',
+        header_images: boutique.header_images,
+        boutique: boutique,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  // ============================================
+  // 7. RUTAS DE INTERACCIÓN
+  // ============================================
+  followBoutique: async function (req, res) {
+    try {
+      var userId = req.user._id;
+      var boutiqueId = req.params.boutiqueId;
+
+      var boutique = await Boutique.findById(boutiqueId);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      if (!boutique.followers) boutique.followers = [];
+
+      var alreadyFollowing = boutique.followers.some(function (id) {
+        return id.toString() === userId.toString();
+      });
+
+      if (alreadyFollowing) {
+        boutique.followers = boutique.followers.filter(function (id) {
+          return id.toString() !== userId.toString();
+        });
+      } else {
+        boutique.followers.push(userId);
+      }
+
+      await boutique.save();
+
+      res.json({
+        success: true,
+        following: !alreadyFollowing,
+        followersCount: boutique.followers.length,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  likeBoutique: async function (req, res) {
+    try {
+      var userId = req.user._id;
+      var boutiqueId = req.params.boutiqueId;
+
+      var boutique = await Boutique.findById(boutiqueId);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      if (!boutique.likes) boutique.likes = [];
+
+      var alreadyLiked = boutique.likes.some(function (id) {
+        return id.toString() === userId.toString();
+      });
+
+      if (alreadyLiked) {
+        boutique.likes = boutique.likes.filter(function (id) {
+          return id.toString() !== userId.toString();
+        });
+      } else {
+        boutique.likes.push(userId);
+      }
+
+      await boutique.save();
+
+      res.json({
+        success: true,
+        liked: !alreadyLiked,
+        likesCount: boutique.likes.length,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  addView: async function (req, res) {
+    try {
+      var boutiqueId = req.params.boutiqueId;
+      var userId = req.user ? req.user._id : null;
+      var ip = req.ip || (req.connection && req.connection.remoteAddress);
+      var sessionId = req.sessionID;
+      var viewerId = userId ? userId.toString() : sessionId || ip;
+
+      var boutique = await Boutique.findById(boutiqueId);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      if (!boutique.viewHistory) boutique.viewHistory = [];
+
+      var oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      boutique.viewHistory = boutique.viewHistory.filter(function (view) {
+        return view.timestamp && view.timestamp > oneDayAgo;
+      });
+
+      var existingView = boutique.viewHistory.find(function (v) {
+        return v.viewerId === viewerId;
+      });
+
+      if (!existingView) {
+        boutique.viewHistory.push({
+          viewerId: viewerId,
+          timestamp: new Date(),
+          userAgent: req.headers['user-agent'] || 'unknown',
+        });
+        boutique.views = (boutique.views || 0) + 1;
+        await boutique.save();
+      }
+
+      res.json({ success: true, views: boutique.views || 0 });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  // ============================================
+  // 8. RUTA PÚBLICA POR ID
+  // ============================================
+  getBoutique: async function (req, res) {
+    try {
+      var id = req.params.id;
+      var userId = req.user ? req.user._id : null;
+      var userRole = req.user ? req.user.role : null;
+
+      var boutique = await Boutique.findById(id)
+        .populate('user', 'name username avatar email mobile')
+        .lean();
+
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var isAdmin = userRole === 'admin' || userRole === 'moderator';
+      var isOwner =
+        userId && boutique.user && boutique.user._id.toString() === userId.toString();
+
+      if (boutique.pendiente === true && !isAdmin && !isOwner) {
+        return res.status(403).json({
+          success: false,
+          message: 'Cette boutique est en attente de validation.',
+        });
+      }
+
+      if (boutique.isActive === false && boutique.pendiente === false && !isAdmin && !isOwner) {
+        return res.status(403).json({
+          success: false,
+          message: "Cette boutique n'est pas encore active.",
+        });
+      }
+
+      var followersCount = (boutique.followers || []).length;
+      var likesCount = (boutique.likes || []).length;
+      var produitsCount = (boutique.stats && boutique.stats.produits) || 0;
+
+      var isFollowing = userId
+        ? (boutique.followers || []).some(function (f) {
+            return f.toString() === userId.toString();
+          })
+        : false;
+      var isLiked = userId
+        ? (boutique.likes || []).some(function (l) {
+            return l.toString() === userId.toString();
+          })
+        : false;
+
+      res.json({
+        success: true,
+        boutique: {
+          ...boutique,
+          followersCount: followersCount,
+          likesCount: likesCount,
+          stats: {
+            ...(boutique.stats || {}),
+            produits: produitsCount,
+          },
+          isFollowing: isFollowing,
+          isLiked: isLiked,
+        },
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: 'Erreur lors de la récupération de la boutique',
+        error: error.message,
+      });
+    }
+  },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 };
 
 module.exports = boutiqueCtrl;

@@ -442,7 +442,7 @@ const BoutiqueHeader = ({ boutique }) => {
             <div className="bh-bar-actions">
               <Dropdown>
                 <Dropdown.Toggle className="bh-btn-publish" style={{ backgroundColor: themeColor, borderColor: themeColor }}>
-                  <FaPlus size={13} className="me-2" /><span>Publier</span>
+                  <FaPlus size={13} className="me-1" /><span>Publier</span>
                 </Dropdown.Toggle>
                 <Dropdown.Menu className="bh-dropdown" align="end">
                   <Dropdown.Item href={`/boutique/${_id}/products/new`}><FaFileAlt /> Produit standard</Dropdown.Item>

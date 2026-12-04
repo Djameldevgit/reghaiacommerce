@@ -16,7 +16,7 @@ import {
 } from '../../redux/actions/boutiqueProductAction';
 import { getCategoryTree } from '../../redux/actions/categoryAction';
 
-import BoutiqueCategoryDisplay from '../../components/boutique/BoutiqueCategoryDisplay';
+import BoutiqueCategoryDisplay from './BoutiqueCategoryDisplay';
 import ImagesStep from './ImagesStep';
 
 // ============================================================

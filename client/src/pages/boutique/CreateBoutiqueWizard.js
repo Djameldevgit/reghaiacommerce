@@ -1,31 +1,53 @@
-// 📂 pages/CreateBoutiqueWizard.jsx - VERSIÓN BOOTSTRAP 5 NATIVO
+// 📂 pages/boutique/CreateBoutiqueWizard.jsx
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useHistory } from 'react-router-dom';
 import { ChromePicker } from 'react-color';
-import ImageUploadBoutique from '../../components/boutique/ImageUploadBoutique';
 import Planes from './Planes';
 import { createBoutique, updateBoutique } from '../../redux/actions/boutiqueAction';
 
-// Logo por defecto (coincide con el que asigna el backend para plan gratuito)
 const DEFAULT_LOGO =
   'https://res.cloudinary.com/dfjipgj2o/image/upload/q_auto/f_auto/v1775747960/boutique_to7oea.jpg';
+
+const WILAYAS_DZ = [
+  'Alger', 'Oran', 'Constantine', 'Annaba', 'Blida', 'Sétif', 'Batna',
+  'Tlemcen', 'Béjaïa', 'Tizi Ouzou', 'Tipaza', 'Boumerdès', 'Chlef', 'Mostaganem',
+];
+
+const METHODES_PAIEMENT = [
+  { value: 'ccp', label: 'CCP / BaridiMob' },
+  { value: 'cib', label: 'Carte CIB' },
+  { value: 'edahabia', label: 'Carte Edahabia' },
+  { value: 'virement', label: 'Virement bancaire' },
+];
+
+const COLOR_PALETTE = [
+  '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#f59e0b',
+  '#ec4899', '#06b6d4', '#10b981',
+];
 
 const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }) => {
   const dispatch = useDispatch();
   const history = useHistory();
   const { auth, socket, alert } = useSelector((state) => state);
 
+  const userFullName = auth?.user?.fullname || auth?.user?.name || auth?.user?.username || '';
+  const userEmail = auth?.user?.email || '';
+  const userPhone = auth?.user?.mobile || '';
+
   const [currentStep, setCurrentStep] = useState(1);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [transactionId] = useState('BTR-' + Date.now().toString().slice(-6));
   const [showColorPicker, setShowColorPicker] = useState(false);
 
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [isFreePlan, setIsFreePlan] = useState(true);
   const [planConfirmed, setPlanConfirmed] = useState(false);
+
+  // Dos colecciones separadas: Logo (images) e Imagen de fondo/portada (header_images)
+  const [logoImages, setLogoImages] = useState([]);
+  const [bannerImages, setBannerImages] = useState([]);
 
   const [formData, setFormData] = useState({
     _id: null,
@@ -34,14 +56,18 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
     slogan_boutique: '',
     description_boutique: '',
     date_debut: new Date().toISOString().split('T')[0],
+    date_expiration: null,
+    category: '',
     categorie: '',
+    categorySlug: '',
     subCategory: '',
+    articleType: '',
     plan: 'gratuit',
     duree: '1',
     proprietaire: {
-      nom: auth?.user?.name || '',
-      email: auth?.user?.email || '',
-      telephone: auth?.user?.mobile || '',
+      nom: userFullName,
+      email: userEmail,
+      telephone: userPhone,
       wilaya: '',
       adresse: '',
     },
@@ -67,73 +93,163 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
     mois_offerts: 0,
     montant_ttc: 0,
     methode_paiement: '',
-    client_nom: auth?.user?.name || '',
-    client_telephone: auth?.user?.mobile || '',
+    client_nom: userFullName,
+    client_telephone: userPhone,
     accepte_conditions: false,
   });
 
-  const [images, setImages] = useState([]);
-
-  const colorPalette = [
-    '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#f59e0b',
-    '#ec4899', '#06b6d4', '#6b7280', '#8b5cf6', '#10b981',
-  ];
-
-  const methodesPaiement = [
-    { value: 'ccp', label: 'CCP', description: 'Compte de Chèque Postal' },
-    { value: 'cib', label: 'CIB', description: 'Carte Interbancaire' },
-    { value: 'edahabia', label: 'Edahabia', description: 'Carte Edahabia' },
-    { value: 'baridimob', label: 'BaridiMob', description: 'Mobile Money' },
-    { value: 'virement', label: 'Virement', description: 'Virement bancaire' },
-  ];
-
-  // ============================================================
-  // IMÁGENES
-  // ============================================================
-  const handleChangeImages = (e) => {
-    const files = Array.from(e.target.files);
-    const validFiles = files.filter((file) => {
-      const isValidSize = file.size <= 5 * 1024 * 1024;
-      const isValidType = file.type.startsWith('image/');
-      if (!isValidSize) setError('Image trop volumineuse (max 5MB)');
-      if (!isValidType) setError('Format non supporté');
-      return isValidSize && isValidType;
-    });
-
-    if (validFiles.length > 0) {
-      const newImages = validFiles.map((file) => ({
-        url: URL.createObjectURL(file),
-        name: file.name,
-        file: file,
-        isExisting: false,
-      }));
-      setImages((prev) => [...prev, ...newImages]);
-      setSuccess(`${validFiles.length} image(s) ajoutée(s)`);
-      setTimeout(() => setSuccess(''), 2000);
-    }
-  };
-
-  const deleteImages = (index) => {
-    if (images[index]?.url?.startsWith('blob:')) {
-      URL.revokeObjectURL(images[index].url);
-    }
-    setImages((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  // ✅ Cleanup con dependencia [images] para no revocar prematuramente
+  // Limpieza segura de URLs blob al desmontar o cambiar archivos
   useEffect(() => {
     return () => {
-      images.forEach((img) => {
+      logoImages.forEach((img) => {
         if (img.url?.startsWith('blob:')) URL.revokeObjectURL(img.url);
       });
     };
-  }, [images]);
+  }, [logoImages]);
 
-  // ============================================================
-  // FORM
-  // ============================================================
+  useEffect(() => {
+    return () => {
+      bannerImages.forEach((img) => {
+        if (img.url?.startsWith('blob:')) URL.revokeObjectURL(img.url);
+      });
+    };
+  }, [bannerImages]);
+
+  useEffect(() => {
+    if (alert?.error) setError(alert.error);
+    if (alert?.success) setSuccess(alert.success);
+  }, [alert]);
+
+  // Precarga en modo edición
+  useEffect(() => {
+    if (!isEdit || !boutiqueData) return;
+
+    const catId =
+      typeof boutiqueData.category === 'object'
+        ? boutiqueData.category?._id
+        : boutiqueData.category || boutiqueData.categorie || '';
+
+    const loadedForm = {
+      _id: boutiqueData._id || boutiqueData.id || null,
+      nom_boutique: boutiqueData.nom_boutique || '',
+      domaine_boutique: boutiqueData.domaine_boutique || '',
+      slogan_boutique: boutiqueData.slogan_boutique || '',
+      description_boutique: boutiqueData.description_boutique || '',
+      date_debut:
+        boutiqueData.date_debut?.split('T')[0] ||
+        new Date().toISOString().split('T')[0],
+      date_expiration: boutiqueData.date_fin || null,
+      category: catId,
+      categorie: catId,
+      categorySlug: boutiqueData.subCategory || '',
+      subCategory: boutiqueData.subCategory || '',
+      articleType: boutiqueData.articleType || '',
+      plan: boutiqueData.plan || 'gratuit',
+      duree:
+        boutiqueData.duree_abonnement === '3mois'
+          ? '3'
+          : boutiqueData.duree_abonnement === '6mois'
+          ? '6'
+          : boutiqueData.duree_abonnement === '1an'
+          ? '12'
+          : '1',
+      proprietaire: {
+        nom: boutiqueData.proprietaire?.nom || userFullName,
+        email: boutiqueData.proprietaire?.email || userEmail,
+        telephone: boutiqueData.proprietaire?.telephone || userPhone,
+        wilaya: boutiqueData.proprietaire?.wilaya || '',
+        adresse: boutiqueData.proprietaire?.adresse || '',
+      },
+      paymentMethods: {
+        cod: boutiqueData.paymentMethods?.cod !== false,
+        ccp: {
+          enabled: Boolean(boutiqueData.paymentMethods?.ccp?.enabled),
+          rip: boutiqueData.paymentMethods?.ccp?.rip || '',
+          baridimob: boutiqueData.paymentMethods?.ccp?.baridimob || '',
+          holderName: boutiqueData.paymentMethods?.ccp?.holderName || '',
+        },
+      },
+      user: boutiqueData.user?._id || boutiqueData.user || auth?.user?._id || null,
+      reseaux_sociaux: {
+        facebook: boutiqueData.reseaux_sociaux?.facebook || '',
+        instagram: boutiqueData.reseaux_sociaux?.instagram || '',
+        tiktok: boutiqueData.reseaux_sociaux?.tiktok || '',
+        whatsapp: boutiqueData.reseaux_sociaux?.whatsapp || '',
+        website: boutiqueData.reseaux_sociaux?.website || '',
+      },
+      couleur_theme: boutiqueData.couleur_theme || '#2563eb',
+      montant_initial: boutiqueData.montant_initial || 0,
+      mois_offerts: boutiqueData.mois_offerts || 0,
+      montant_ttc: boutiqueData.montant_ttc || 0,
+      methode_paiement: boutiqueData.methode_paiement || '',
+      client_nom: boutiqueData.client_nom || userFullName,
+      client_telephone: boutiqueData.client_telephone || userPhone,
+      accepte_conditions: false,
+    };
+
+    setFormData(loadedForm);
+    setIsFreePlan(loadedForm.plan === 'gratuit');
+    setPlanConfirmed(true);
+    setSelectedPlan({ plan: loadedForm.plan, isFree: loadedForm.plan === 'gratuit' });
+
+    if (Array.isArray(boutiqueData.images) && boutiqueData.images.length > 0) {
+      setLogoImages(
+        boutiqueData.images.map((img, i) => ({
+          url: img.url,
+          public_id: img.public_id || `logo_${i}`,
+          isExisting: true,
+        }))
+      );
+    }
+
+    if (Array.isArray(boutiqueData.header_images) && boutiqueData.header_images.length > 0) {
+      setBannerImages(
+        boutiqueData.header_images.map((img, i) => ({
+          url: img.url,
+          public_id: img.public_id || `banner_${i}`,
+          isExisting: true,
+        }))
+      );
+    }
+  }, [isEdit, boutiqueData, auth?.user?._id, userFullName, userEmail, userPhone]);
+
+  // Manejo de archivos para Logo (máx 1) o Fondo (máx 1 o varios)
+  const handleSingleImageChange = (e, setter, label) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setError(`Format non supporté pour ${label}`);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError(`${label} trop volumineuse (max 5 MB)`);
+      return;
+    }
+
+    setError('');
+    setter([
+      {
+        url: URL.createObjectURL(file),
+        name: file.name,
+        file,
+        isExisting: false,
+      },
+    ]);
+  };
+
+  const removeImage = (setter, currentList) => {
+    currentList.forEach((img) => {
+      if (img.url?.startsWith('blob:')) URL.revokeObjectURL(img.url);
+    });
+    setter([]);
+  };
+
+  // Cambios de campos genéricos, anidados y sincronización de contacto de facturación
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
+    const val = type === 'checkbox' ? checked : value;
 
     if (name.startsWith('paymentMethods.ccp.')) {
       const field = name.split('.')[2];
@@ -142,8 +258,8 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
         paymentMethods: {
           ...prev.paymentMethods,
           ccp: {
-            ...prev.paymentMethods?.ccp,
-            [field]: type === 'checkbox' ? checked : value,
+            ...prev.paymentMethods.ccp,
+            [field]: val,
           },
         },
       }));
@@ -152,229 +268,214 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
 
     if (name.includes('.')) {
       const [parent, child] = name.split('.');
-      setFormData((prev) => ({
-        ...prev,
-        [parent]: {
-          ...prev[parent],
-          [child]: type === 'checkbox' ? checked : value,
-        },
-      }));
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        [name]: type === 'checkbox' ? checked : value,
-      }));
+      setFormData((prev) => {
+        const nextParent = { ...prev[parent], [child]: val };
+        // Evita pedir teléfono y nombre dos veces: sincroniza por defecto si el cliente aún no los editó aparte
+        const nextBilling =
+          parent === 'proprietaire' && child === 'nom' && !prev.client_nom
+            ? { client_nom: val }
+            : parent === 'proprietaire' && child === 'telephone' && !prev.client_telephone
+            ? { client_telephone: val }
+            : {};
+
+        return {
+          ...prev,
+          [parent]: nextParent,
+          ...nextBilling,
+        };
+      });
+      return;
     }
 
-    // Auto-generar domaine desde nom_boutique
-    if (name === 'nom_boutique' && !formData.domaine_boutique && !isEdit) {
-      const domaine = value
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, '-')
-        .replace(/-+/g, '-')
-        .replace(/^-|-$/g, '');
-      const finalDomaine = domaine || 'boutique-' + Date.now().toString().slice(-4);
-      setFormData((prev) => ({ ...prev, domaine_boutique: finalDomaine }));
-    }
-  };
-
-  const handleColorChange = (color) => {
-    setFormData((prev) => ({ ...prev, couleur_theme: color.hex }));
+    setFormData((prev) => {
+      const updated = { ...prev, [name]: val };
+      if (name === 'nom_boutique' && !prev.domaine_boutique && !isEdit) {
+        const slug = String(val)
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        updated.domaine_boutique = slug || `boutique-${Date.now().toString().slice(-4)}`;
+      }
+      return updated;
+    });
   };
 
   const handlePlanSelect = (planData) => {
+    const bonusMonths = planData?.dureeData?.bonus?.includes('3')
+      ? 3
+      : planData?.dureeData?.bonus?.includes('1')
+      ? 1
+      : 0;
+
     setSelectedPlan(planData);
-    setIsFreePlan(planData.isFree);
+    setIsFreePlan(Boolean(planData.isFree));
     setPlanConfirmed(true);
 
     setFormData((prev) => ({
       ...prev,
-      categorie: planData.categorie,
-      subCategory: planData.subCategory,
+      category: planData.category || prev.category,
+      categorie: planData.category || prev.categorie,
+      categorySlug: planData.categorySlug || 'boutiques',
+      subCategory: planData.subCategory || 'boutiques',
+      articleType: '',
       plan: planData.plan,
       duree: planData.duree,
+      mois_offerts: bonusMonths,
       montant_initial: planData.montant || 0,
       montant_ttc: planData.montant || 0,
     }));
   };
 
-  // ============================================================
-  // VALIDACIÓN
-  // ============================================================
+  // Pasos visibles: 1 Plan -> 2 Identidad y visuales -> 3 Contacto y cobros -> 4 Pago (solo planes de pago)
+  const steps = isFreePlan
+    ? [
+        { num: 1, label: 'Plan', icon: '💎' },
+        { num: 2, label: 'Identité & Visuels', icon: '🏪' },
+        { num: 3, label: 'Contact & Paiements', icon: '📍' },
+      ]
+    : [
+        { num: 1, label: 'Plan', icon: '💎' },
+        { num: 2, label: 'Identité & Visuels', icon: '🏪' },
+        { num: 3, label: 'Contact & Paiements', icon: '📍' },
+        { num: 4, label: 'Règlement', icon: '💳' },
+      ];
+
+  const totalSteps = steps.length;
+  const isFinalStep = currentStep === totalSteps;
+
   const validateStep = (step) => {
-    switch (step) {
-      case 1:
-        return planConfirmed;
-      case 2:
-        return (
-          formData.nom_boutique?.trim() !== '' &&
-          formData.description_boutique?.trim() !== ''
-        );
-      case 3:
-        if (!isFreePlan) {
-          return (
-            formData.methode_paiement !== '' &&
-            formData.accepte_conditions === true &&
-            formData.client_telephone?.trim() !== ''
-          );
-        }
-        return true;
-      default:
-        return false;
-    }
-  };
-
-  const nextStep = () => {
-    if (validateStep(currentStep)) {
-      setCurrentStep((prev) => prev + 1);
-      setError('');
-    } else {
-      let message = '';
-      switch (currentStep) {
-        case 1:
-          message = 'Veuillez sélectionner et confirmer votre formule';
-          break;
-        case 2:
-          if (!formData.nom_boutique) message = 'Nom de la boutique requis';
-          else if (!formData.description_boutique) message = 'Description requise';
-          break;
-        case 3:
-          if (!formData.methode_paiement) message = 'Mode de paiement requis';
-          else if (!formData.client_telephone) message = 'Téléphone requis';
-          else if (!formData.accepte_conditions) message = 'Vous devez accepter les conditions';
-          break;
-      }
-      setError(message || 'Veuillez remplir tous les champs');
-    }
-  };
-
-  const prevStep = () => {
-    setCurrentStep((prev) => prev - 1);
-    setError('');
-  };
-
-  // ============================================================
-  // SUBMIT
-  // ============================================================
-  const generateUniqueSlug = (base) => {
-    const cleanBase = base
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '');
-    const finalBase = cleanBase || 'boutique';
-    const timestamp = Date.now().toString().slice(-6);
-    return `${finalBase}-${timestamp}`;
-  };
-
-  const prepareSubmitData = () => {
-    const generateSubCategory = (categorie) => {
-      if (!categorie) return '';
+    if (step === 1) return planConfirmed && Boolean(formData.category || formData.categorie);
+    if (step === 2) {
       return (
-        'boutique-' +
-        categorie
-          .toLowerCase()
-          .replace(/[&]/g, 'et')
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '')
+        formData.nom_boutique.trim().length > 0 &&
+        formData.description_boutique.trim().length > 0
       );
-    };
+    }
+    if (step === 3) {
+      return (
+        formData.proprietaire.wilaya.trim().length > 0 &&
+        formData.proprietaire.telephone.trim().length > 0
+      );
+    }
+    if (step === 4 && !isFreePlan) {
+      return (
+        Boolean(formData.methode_paiement) &&
+        Boolean(formData.client_telephone.trim()) &&
+        Boolean(formData.accepte_conditions)
+      );
+    }
+    return true;
+  };
 
-    const baseSlug = formData.nom_boutique || 'boutique';
-    const slug = generateUniqueSlug(baseSlug);
-    const domaine_boutique = formData.domaine_boutique?.trim() || slug;
-    const subCategory = generateSubCategory(formData.categorie);
-
-    let userId = null;
-    if (typeof formData.user === 'object' && formData.user?._id) {
-      userId = formData.user._id;
-    } else if (formData.user) {
-      userId = formData.user;
-    } else if (auth?.user?._id) {
-      userId = auth.user._id;
-    } else if (auth?.user?.id) {
-      userId = auth.user.id;
+  const handleNext = () => {
+    if (validateStep(currentStep)) {
+      setError('');
+      setCurrentStep((prev) => Math.min(prev + 1, totalSteps));
+      return;
     }
 
-    if (!userId) {
-      throw new Error('Utilisateur non identifié');
+    if (currentStep === 1) setError('Veuillez confirmer votre plan et votre activité.');
+    else if (currentStep === 2) setError('Nom et description de la boutique requis.');
+    else if (currentStep === 3) setError('Téléphone et wilaya requis pour la boutique.');
+    else if (currentStep === 4) {
+      setError('Sélectionnez un moyen de paiement, un téléphone et acceptez les conditions.');
     }
+  };
 
-    const ccpEnabled = Boolean(formData.paymentMethods?.ccp?.enabled);
+  const handlePrev = () => {
+    setError('');
+    setCurrentStep((prev) => Math.max(prev - 1, 1));
+  };
 
-    const submitData = {
-      nom_boutique: formData.nom_boutique || '',
-      categorie: formData.categorie || '',
-      user: userId,
-      domaine_boutique: domaine_boutique,
-      slug: slug,
-      slogan_boutique: formData.slogan_boutique || '',
-      description_boutique: formData.description_boutique || '',
-      date_debut: formData.date_debut || new Date().toISOString().split('T')[0],
-      subCategory: subCategory,
-      plan: formData.plan || 'gratuit',
+  const preparePayload = () => {
+    const cleanBase = (formData.nom_boutique || 'boutique')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    const slug = boutiqueData?.slug || `${cleanBase || 'boutique'}-${Date.now().toString().slice(-6)}`;
+    const domaine_boutique = formData.domaine_boutique.trim() || slug;
+    const categoryId = formData.category || formData.categorie;
+    const userId =
+      (typeof formData.user === 'object' ? formData.user?._id : formData.user) ||
+      auth?.user?._id;
+
+    return {
+      nom_boutique: formData.nom_boutique.trim(),
+      domaine_boutique,
+      slug,
+      slogan_boutique: formData.slogan_boutique.trim(),
+      description_boutique: formData.description_boutique.trim(),
+      date_debut: formData.date_debut,
+      date_fin: formData.date_expiration || null,
+      category: categoryId,
+      categorie: categoryId,
+      subCategory: formData.subCategory || 'boutiques',
+      articleType: '',
+      plan: formData.plan,
       duree_abonnement:
-        formData.duree === '1'
-          ? '1mois'
+        formData.plan === 'gratuit'
+          ? 'illimite'
           : formData.duree === '3'
           ? '3mois'
           : formData.duree === '6'
           ? '6mois'
-          : '1an',
-      date_fin: formData.date_expiration || null,
+          : formData.duree === '12'
+          ? '1an'
+          : '1mois',
+      user: userId,
       proprietaire: {
-        nom: formData.proprietaire?.nom || auth?.user?.name || '',
-        email: formData.proprietaire?.email || auth?.user?.email || '',
-        telephone: formData.proprietaire?.telephone || auth?.user?.mobile || '',
-        wilaya: formData.proprietaire?.wilaya || '',
-        adresse: formData.proprietaire?.adresse || '',
+        nom: formData.proprietaire.nom.trim() || userFullName,
+        email: formData.proprietaire.email.trim() || userEmail,
+        telephone: formData.proprietaire.telephone.trim(),
+        wilaya: formData.proprietaire.wilaya.trim(),
+        adresse: formData.proprietaire.adresse.trim(),
       },
       paymentMethods: {
-        cod: formData.paymentMethods?.cod !== false,
+        cod: Boolean(formData.paymentMethods.cod),
         ccp: {
-          enabled: ccpEnabled,
-          rip: ccpEnabled ? (formData.paymentMethods?.ccp?.rip || '').trim() : '',
-          baridimob: ccpEnabled ? (formData.paymentMethods?.ccp?.baridimob || '').trim() : '',
-          holderName: ccpEnabled ? (formData.paymentMethods?.ccp?.holderName || '').trim() : '',
+          enabled: Boolean(formData.paymentMethods.ccp.enabled),
+          rip: formData.paymentMethods.ccp.enabled ? formData.paymentMethods.ccp.rip.trim() : '',
+          baridimob: formData.paymentMethods.ccp.enabled
+            ? formData.paymentMethods.ccp.baridimob.trim()
+            : '',
+          holderName: formData.paymentMethods.ccp.enabled
+            ? formData.paymentMethods.ccp.holderName.trim()
+            : '',
         },
       },
-      reseaux_sociaux: formData.reseaux_sociaux || {
-        facebook: '',
-        instagram: '',
-        tiktok: '',
-        whatsapp: '',
-        website: '',
+      reseaux_sociaux: {
+        facebook: formData.reseaux_sociaux.facebook.trim(),
+        instagram: formData.reseaux_sociaux.instagram.trim(),
+        tiktok: formData.reseaux_sociaux.tiktok.trim(),
+        whatsapp: formData.reseaux_sociaux.whatsapp.trim(),
+        website: formData.reseaux_sociaux.website.trim(),
       },
-      couleur_theme: formData.couleur_theme || '#2563eb',
-      montant_initial: formData.montant_initial || 0,
-      mois_offerts: formData.mois_offerts || 0,
-      montant_ttc: formData.montant_ttc || 0,
-      methode_paiement: formData.methode_paiement || '',
-      transaction_id: transactionId,
-      client_nom: formData.client_nom || auth?.user?.name || '',
-      client_telephone: formData.client_telephone || auth?.user?.mobile || '',
+      couleur_theme: formData.couleur_theme,
+      montant_initial: formData.montant_initial,
+      mois_offerts: formData.mois_offerts,
+      montant_ttc: formData.montant_ttc,
+      methode_paiement: isFreePlan ? '' : formData.methode_paiement,
+      client_nom: (formData.client_nom || formData.proprietaire.nom || userFullName).trim(),
+      client_telephone: (
+        formData.client_telephone || formData.proprietaire.telephone
+      ).trim(),
     };
-
-    return submitData;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.nom_boutique?.trim()) {
-      setError('Le nom de la boutique est requis');
+    if (!formData.category && !formData.categorie) {
+      setError('La catégorie de la boutique est requise.');
       return;
     }
-    if (!formData.categorie) {
-      setError('La catégorie est requise');
-      return;
-    }
-    if (!auth?.user?._id && !formData.user) {
-      setError('Utilisateur non identifié');
-      return;
-    }
-    if (!isFreePlan && images.length === 0) {
-      setError('Au moins une image est requise pour votre boutique');
+    if (!isFreePlan && !validateStep(4)) {
+      setError('Veuillez compléter les informations de paiement et accepter les conditions.');
       return;
     }
 
@@ -382,299 +483,398 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
     setError('');
 
     try {
-      const submitData = prepareSubmitData();
+      const payload = preparePayload();
+      // Enviamos logoImages y bannerImages separadas para que el action suba ambos tipos de imagen
+      const actionParams = {
+        boutiqueData: payload,
+        images: logoImages,
+        headerImages: bannerImages,
+        auth,
+        socket,
+      };
 
-      const result = await dispatch(
-        createBoutique({
-          boutiqueData: submitData,
-          images: isFreePlan ? [] : images,
-          auth,
-          socket,
-        })
-      );
+      const res =
+        isEdit && formData._id
+          ? await dispatch(updateBoutique({ ...actionParams, boutiqueId: formData._id }))
+          : await dispatch(createBoutique(actionParams));
 
-      setSuccess(result?.message || 'Boutique créée avec succès!');
-
+      setSuccess(res?.message || 'Boutique enregistrée avec succès.');
       setTimeout(() => {
-        if (onSuccess) onSuccess(result?.boutique);
+        if (onSuccess) onSuccess(res?.boutique);
         else history.push('/mes-boutiques');
-      }, 2000);
+      }, 1200);
     } catch (err) {
-      console.error('❌ Error en submit:', err);
-      setError(
-        err.response?.data?.message || err.message || 'Erreur lors de la création'
-      );
+      setError(err?.response?.data?.message || err?.message || 'Erreur lors de l’enregistrement');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // ============================================================
-  // INIT EDIT MODE
-  // ============================================================
-  useEffect(() => {
-    if (isEdit && boutiqueData) {
-      const newFormData = {
-        _id: boutiqueData._id || boutiqueData.id,
-        nom_boutique: boutiqueData.nom_boutique || '',
-        domaine_boutique: boutiqueData.domaine_boutique || '',
-        slogan_boutique: boutiqueData.slogan_boutique || '',
-        description_boutique: boutiqueData.description_boutique || '',
-        date_debut:
-          boutiqueData.date_debut?.split('T')[0] ||
-          new Date().toISOString().split('T')[0],
-        categorie: boutiqueData.categorie || '',
-        subCategory: boutiqueData.subCategory || '',
-        plan: boutiqueData.plan || 'gratuit',
-        duree:
-          boutiqueData.duree_abonnement === '1mois'
-            ? '1'
-            : boutiqueData.duree_abonnement === '3mois'
-            ? '3'
-            : boutiqueData.duree_abonnement === '6mois'
-            ? '6'
-            : '12',
-        proprietaire: {
-          nom: boutiqueData.proprietaire?.nom || auth?.user?.name || '',
-          email: boutiqueData.proprietaire?.email || auth?.user?.email || '',
-          telephone:
-            boutiqueData.proprietaire?.telephone || auth?.user?.mobile || '',
-          wilaya: boutiqueData.proprietaire?.wilaya || '',
-          adresse: boutiqueData.proprietaire?.adresse || '',
-        },
-        paymentMethods: {
-          cod: boutiqueData.paymentMethods?.cod !== false,
-          ccp: {
-            enabled: Boolean(boutiqueData.paymentMethods?.ccp?.enabled),
-            rip: boutiqueData.paymentMethods?.ccp?.rip || '',
-            baridimob: boutiqueData.paymentMethods?.ccp?.baridimob || '',
-            holderName: boutiqueData.paymentMethods?.ccp?.holderName || '',
-          },
-        },
-        user: boutiqueData.user?._id || boutiqueData.user || auth?.user?._id,
-        reseaux_sociaux: {
-          facebook: boutiqueData.reseaux_sociaux?.facebook || '',
-          instagram: boutiqueData.reseaux_sociaux?.instagram || '',
-          tiktok: boutiqueData.reseaux_sociaux?.tiktok || '',
-          whatsapp: boutiqueData.reseaux_sociaux?.whatsapp || '',
-          website: boutiqueData.reseaux_sociaux?.website || '',
-        },
-        couleur_theme: boutiqueData.couleur_theme || '#2563eb',
-        montant_initial: boutiqueData.montant_initial || 0,
-        mois_offerts: boutiqueData.mois_offerts || 0,
-        montant_ttc: boutiqueData.montant_ttc || 0,
-        methode_paiement: boutiqueData.methode_paiement || '',
-        client_nom: boutiqueData.client_nom || auth?.user?.name || '',
-        client_telephone:
-          boutiqueData.client_telephone || auth?.user?.mobile || '',
-        accepte_conditions: false,
-      };
-
-      setFormData(newFormData);
-      setIsFreePlan(newFormData.plan === 'gratuit');
-      setPlanConfirmed(true);
-      setSelectedPlan({ plan: newFormData.plan, isFree: newFormData.plan === 'gratuit' });
-
-      if (boutiqueData.images?.length > 0 && newFormData.plan !== 'gratuit') {
-        setImages(
-          boutiqueData.images.map((img, idx) => ({
-            url: img.url,
-            public_id: img.public_id || `existing_${idx}`,
-            isExisting: true,
-          }))
-        );
-      }
-    }
-  }, [isEdit, boutiqueData, auth]);
-
-  // ✅ FIX: alert desde Redux (antes usaba window.alert)
-  useEffect(() => {
-    if (alert?.error) setError(alert.error);
-    if (alert?.success) setSuccess(alert.success);
-  }, [alert]);
-
-  const totalSteps = isFreePlan ? 2 : 3;
-
-  // ============================================================
-  // RENDER
-  // ============================================================
   return (
-    <div className="create-boutique-wizard container py-4">
-      {/* HEADER */}
+    <div className="container px-0">
       <div className="text-center mb-4">
         <h2 className="fw-bold mb-1">
-          {isEdit ? '✏️ Modifier votre boutique' : '🏪 Créer votre boutique'}
+          {isEdit ? 'Modifier ma boutique' : 'Créer ma boutique'}
         </h2>
         <p className="text-muted mb-0">
-          {isEdit
-            ? 'Mettez à jour vos informations'
-            : 'Créez votre boutique en ligne en quelques étapes'}
+          Étape {currentStep} sur {totalSteps}
         </p>
       </div>
 
-      {/* PROGRESS */}
+      {/* Barra de progreso Bootstrap 5 */}
       <div className="card border-0 shadow-sm mb-4">
-        <div className="card-body py-3 px-4">
-          <div className="d-flex justify-content-between align-items-start mb-3">
-            {[1, 2, ...(isFreePlan ? [] : [3])].map((step) => {
-              const isActive = currentStep === step;
-              const isCompleted = currentStep > step;
+        <div className="card-body py-3">
+          <div className="d-flex justify-content-between mb-2">
+            {steps.map((s) => {
+              const active = currentStep === s.num;
+              const done = currentStep > s.num;
               return (
-                <div key={step} className="text-center flex-fill">
-                  <div
-                    className={`step-circle mx-auto d-flex align-items-center justify-content-center rounded-circle fw-bold ${
-                      isActive
-                        ? 'bg-primary text-white shadow'
-                        : isCompleted
+                <div key={s.num} className="text-center flex-fill">
+                  <span
+                    className={`d-inline-flex align-items-center justify-content-center rounded-circle fw-bold ${
+                      active
+                        ? 'bg-primary text-white'
+                        : done
                         ? 'bg-success text-white'
                         : 'bg-light text-muted border'
                     }`}
-                    style={{ width: '44px', height: '44px', transition: 'all .2s' }}
+                    style={{ width: '38px', height: '38px' }}
                   >
-                    {isCompleted ? '✓' : step === 1 ? '💎' : step === 2 ? '📝' : '💳'}
+                    {done ? '✓' : s.icon}
+                  </span>
+                  <div className={`small mt-1 ${active ? 'fw-bold text-primary' : 'text-muted'}`}>
+                    {s.label}
                   </div>
-                  <small
-                    className={`d-block mt-2 ${
-                      isActive ? 'fw-bold text-primary' : 'text-muted'
-                    }`}
-                  >
-                    {step === 1 ? 'Formule' : step === 2 ? 'Informations' : 'Paiement'}
-                  </small>
                 </div>
               );
             })}
           </div>
-
           <div className="progress" style={{ height: '6px' }}>
             <div
               className="progress-bar bg-primary"
               role="progressbar"
               style={{ width: `${(currentStep / totalSteps) * 100}%` }}
-              aria-valuenow={(currentStep / totalSteps) * 100}
-              aria-valuemin={0}
-              aria-valuemax={100}
             />
           </div>
         </div>
       </div>
 
-      {/* BODY */}
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-body p-4 p-md-5">
-          {currentStep === 1 && (
-            <Planes
-              onSelect={handlePlanSelect}
-              initialData={{
-                categorie: formData.categorie,
-                subCategory: formData.subCategory,
-                plan: formData.plan,
-                duree: formData.duree,
-              }}
-            />
+      {/* Cuerpo del paso activo */}
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="card border-0 shadow-sm mb-4">
+          <div className="card-body p-4 p-md-5">
+            {currentStep === 1 && (
+              <Planes
+                onSelect={handlePlanSelect}
+                initialData={{
+                  category: formData.category,
+                  subCategory: formData.subCategory,
+                  plan: formData.plan,
+                  duree: formData.duree,
+                }}
+              />
+            )}
+
+            {currentStep === 2 && (
+              <StepIdentiteVisuels
+                formData={formData}
+                logoImages={logoImages}
+                bannerImages={bannerImages}
+                showColorPicker={showColorPicker}
+                setShowColorPicker={setShowColorPicker}
+                onInputChange={handleInputChange}
+                onColorChange={(c) => setFormData((prev) => ({ ...prev, couleur_theme: c.hex }))}
+                onLogoChange={(e) => handleSingleImageChange(e, setLogoImages, 'le logo')}
+                onBannerChange={(e) =>
+                  handleSingleImageChange(e, setBannerImages, 'l’image de fond')
+                }
+                onRemoveLogo={() => removeImage(setLogoImages, logoImages)}
+                onRemoveBanner={() => removeImage(setBannerImages, bannerImages)}
+              />
+            )}
+
+            {currentStep === 3 && (
+              <StepContactPaiements
+                formData={formData}
+                onInputChange={handleInputChange}
+              />
+            )}
+
+            {currentStep === 4 && !isFreePlan && (
+              <StepReglement
+                formData={formData}
+                onInputChange={handleInputChange}
+              />
+            )}
+          </div>
+        </div>
+
+        {error && (
+          <div className="alert alert-danger alert-dismissible fade show" role="alert">
+            {error}
+            <button type="button" className="btn-close" onClick={() => setError('')} />
+          </div>
+        )}
+
+        {success && (
+          <div className="alert alert-success" role="alert">
+            {success}
+          </div>
+        )}
+
+        {/* Botones de navegación */}
+        <div className="d-flex justify-content-between align-items-center">
+          {currentStep > 1 ? (
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-lg px-4"
+              onClick={handlePrev}
+              disabled={isSubmitting}
+            >
+              Retour
+            </button>
+          ) : (
+            <div />
           )}
 
-          {currentStep === 2 && (
-            <StepInformations
-              formData={formData}
-              handleInputChange={handleInputChange}
-              isFreePlan={isFreePlan}
-              images={images}
-              handleChangeImages={handleChangeImages}
-              deleteImages={deleteImages}
-              colorPalette={colorPalette}
-              handleColorChange={handleColorChange}
-              showColorPicker={showColorPicker}
-              setShowColorPicker={setShowColorPicker}
-              defaultLogo={DEFAULT_LOGO}
-            />
+          {!isFinalStep ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-lg px-4"
+              onClick={handleNext}
+              disabled={isSubmitting}
+            >
+              Suivant
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="btn btn-success btn-lg px-4"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <span className="spinner-border spinner-border-sm me-2" />
+                  Enregistrement...
+                </>
+              ) : isFreePlan ? (
+                'Créer ma boutique gratuite'
+              ) : isEdit ? (
+                'Mettre à jour'
+              ) : (
+                'Confirmer et payer'
+              )}
+            </button>
           )}
+        </div>
+      </form>
+    </div>
+  );
+};
 
-          {currentStep === 3 && !isFreePlan && (
-            <StepPaiement
-              formData={formData}
-              methodesPaiement={methodesPaiement}
-              handleInputChange={handleInputChange}
-              transactionId={transactionId}
-              selectedPlan={selectedPlan}
-            />
-          )}
+// ============================================================
+// PASO 2: IDENTIDAD + LOGO + IMAGEN DE FONDO + COLOR
+// ============================================================
+const StepIdentiteVisuels = ({
+  formData,
+  logoImages,
+  bannerImages,
+  showColorPicker,
+  setShowColorPicker,
+  onInputChange,
+  onColorChange,
+  onLogoChange,
+  onBannerChange,
+  onRemoveLogo,
+  onRemoveBanner,
+}) => {
+  const activeLogoUrl = logoImages[0]?.url || DEFAULT_LOGO;
+  const activeBannerUrl = bannerImages[0]?.url || '';
+
+  return (
+    <div className="row g-4">
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">
+          Nom de la boutique <span className="text-danger">*</span>
+        </label>
+        <input
+          type="text"
+          name="nom_boutique"
+          className="form-control"
+          value={formData.nom_boutique}
+          onChange={onInputChange}
+          placeholder="Ex: Atelier Réghaïa"
+        />
+      </div>
+
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">Domaine / URL</label>
+        <div className="input-group">
+          <input
+            type="text"
+            name="domaine_boutique"
+            className="form-control"
+            value={formData.domaine_boutique}
+            onChange={onInputChange}
+            placeholder="atelier-reghaia"
+          />
+          <span className="input-group-text">.marketplace.dz</span>
         </div>
       </div>
 
-      {/* ALERTS */}
-      {error && (
-        <div className="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
-          <i className="fas fa-exclamation-circle me-2"></i>
-          {error}
-          <button
-            type="button"
-            className="btn-close"
-            onClick={() => setError('')}
-            aria-label="Close"
-          ></button>
+      <div className="col-md-8">
+        <label className="form-label fw-semibold">Slogan</label>
+        <input
+          type="text"
+          name="slogan_boutique"
+          className="form-control"
+          value={formData.slogan_boutique}
+          onChange={onInputChange}
+          placeholder="Phrase courte de votre boutique"
+        />
+      </div>
+
+      <div className="col-md-4">
+        <label className="form-label fw-semibold">Date de début</label>
+        <input
+          type="date"
+          name="date_debut"
+          className="form-control"
+          value={formData.date_debut}
+          onChange={onInputChange}
+        />
+      </div>
+
+      <div className="col-12">
+        <label className="form-label fw-semibold">
+          Description <span className="text-danger">*</span>
+        </label>
+        <textarea
+          rows={3}
+          name="description_boutique"
+          className="form-control"
+          value={formData.description_boutique}
+          onChange={onInputChange}
+          placeholder="Présentez vos produits ou services..."
+        />
+      </div>
+
+      {/* Imagen 1: Logo de la boutique */}
+      <div className="col-md-6">
+        <div className="card h-100 border bg-light">
+          <div className="card-body">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <label className="form-label fw-bold mb-0">1. Logo de la boutique</label>
+              {logoImages.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-danger"
+                  onClick={onRemoveLogo}
+                >
+                  Retirer
+                </button>
+              )}
+            </div>
+
+            <div className="border rounded bg-white p-3 text-center mb-3" style={{ height: '140px' }}>
+              <img
+                src={activeLogoUrl}
+                alt="Aperçu logo"
+                className="h-100"
+                style={{ maxWidth: '100%', objectFit: 'contain' }}
+              />
+            </div>
+
+            <input
+              type="file"
+              accept="image/*"
+              className="form-control form-control-sm"
+              onChange={onLogoChange}
+            />
+          </div>
         </div>
-      )}
+      </div>
 
-      {success && (
-        <div className="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
-          <i className="fas fa-check-circle me-2"></i>
-          {success}
-          <button
-            type="button"
-            className="btn-close"
-            onClick={() => setSuccess('')}
-            aria-label="Close"
-          ></button>
+      {/* Imagen 2: Imagen de fondo / portada de la boutique */}
+      <div className="col-md-6">
+        <div className="card h-100 border bg-light">
+          <div className="card-body">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <label className="form-label fw-bold mb-0">2. Image de fond / bannière</label>
+              {bannerImages.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-danger"
+                  onClick={onRemoveBanner}
+                >
+                  Retirer
+                </button>
+              )}
+            </div>
+
+            <div
+              className="border rounded bg-white p-2 text-center mb-3 d-flex align-items-center justify-content-center"
+              style={{ height: '140px', overflow: 'hidden' }}
+            >
+              {activeBannerUrl ? (
+                <img
+                  src={activeBannerUrl}
+                  alt="Aperçu fond boutique"
+                  className="w-100 h-100 rounded"
+                  style={{ objectFit: 'cover' }}
+                />
+              ) : (
+                <span className="text-muted small">Aucune image de fond sélectionnée</span>
+              )}
+            </div>
+
+            <input
+              type="file"
+              accept="image/*"
+              className="form-control form-control-sm"
+              onChange={onBannerChange}
+            />
+          </div>
         </div>
-      )}
+      </div>
 
-      {/* ACTIONS */}
-      <div className="d-flex justify-content-between align-items-center gap-2 pt-2">
-        {currentStep > 1 ? (
+      {/* Color del tema */}
+      <div className="col-12">
+        <label className="form-label fw-bold d-block">Couleur principale du thème</label>
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          <input
+            type="color"
+            className="form-control form-control-color"
+            value={formData.couleur_theme}
+            onChange={(e) => onColorChange({ hex: e.target.value })}
+          />
+          {COLOR_PALETTE.map((hex) => (
+            <button
+              key={hex}
+              type="button"
+              className="btn p-0 rounded-circle border"
+              style={{
+                width: '28px',
+                height: '28px',
+                backgroundColor: hex,
+                outline: formData.couleur_theme === hex ? '2px solid #000' : 'none',
+              }}
+              onClick={() => onColorChange({ hex })}
+            />
+          ))}
           <button
             type="button"
-            className="btn btn-outline-secondary btn-lg px-4"
-            onClick={prevStep}
-            disabled={isSubmitting}
+            className="btn btn-sm btn-outline-secondary ms-1"
+            onClick={() => setShowColorPicker(!showColorPicker)}
           >
-            <i className="fas fa-arrow-left me-2"></i> Retour
+            Palette avancée
           </button>
-        ) : (
-          <div />
-        )}
+        </div>
 
-        {currentStep < totalSteps ? (
-          <button
-            type="button"
-            className="btn btn-primary btn-lg px-4 ms-auto shadow-sm"
-            onClick={nextStep}
-            disabled={isSubmitting || !validateStep(currentStep)}
-          >
-            Suivant <i className="fas fa-arrow-right ms-2"></i>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-success btn-lg px-4 ms-auto shadow-sm"
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? (
-              <>
-                <span className="spinner-border spinner-border-sm me-2" role="status" />
-                Création...
-              </>
-            ) : (
-              <>
-                <i className="fas fa-check-circle me-2"></i>
-                {isFreePlan
-                  ? 'Créer ma boutique gratuite'
-                  : isEdit
-                  ? 'Mettre à jour'
-                  : 'Confirmer et payer'}
-              </>
-            )}
-          </button>
+        {showColorPicker && (
+          <div className="mt-2">
+            <ChromePicker color={formData.couleur_theme} onChange={onColorChange} />
+          </div>
         )}
       </div>
     </div>
@@ -682,567 +882,290 @@ const CreateBoutiqueWizard = ({ onSuccess, isEdit = false, boutiqueData = null }
 };
 
 // ============================================================
-// STEP 2: INFORMATIONS
+// PASO 3: PROPIETARIO, REDES Y MÉTODOS DE COBRO EN TIENDA
 // ============================================================
-const StepInformations = ({
-  formData,
-  handleInputChange,
-  isFreePlan,
-  images,
-  handleChangeImages,
-  deleteImages,
-  colorPalette,
-  handleColorChange,
-  showColorPicker,
-  setShowColorPicker,
-  defaultLogo,
-}) => {
+const StepContactPaiements = ({ formData, onInputChange }) => {
   const ccpEnabled = Boolean(formData.paymentMethods?.ccp?.enabled);
 
   return (
-    <div>
-      {/* INFO PLAN GRATUITO + LOGO POR DEFECTO */}
-      {isFreePlan && (
-        <div className="alert alert-info d-flex align-items-center mb-4 border-0 shadow-sm">
-          <i className="fas fa-info-circle me-3 fs-4"></i>
-          <div>
-            <strong>Formule Gratuite</strong>
-            <div className="small">
-              Votre boutique utilisera un logo par défaut. Vous pourrez le
-              personnaliser plus tard avec un plan payant.
-            </div>
-          </div>
-        </div>
-      )}
+    <div className="row g-4">
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">Nom du responsable</label>
+        <input
+          type="text"
+          name="proprietaire.nom"
+          className="form-control"
+          value={formData.proprietaire.nom}
+          onChange={onInputChange}
+        />
+      </div>
 
-      <div className="row g-4">
-        {/* LOGO PREVIEW */}
-        <div className="col-md-4">
-          <div className="card border bg-light h-100">
-            <div className="card-body d-flex flex-column justify-content-between">
-              <div>
-                <label className="form-label fw-bold mb-3">
-                  <i className="fas fa-image me-2 text-primary"></i> Logo de la boutique
-                </label>
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">
+          Téléphone <span className="text-danger">*</span>
+        </label>
+        <input
+          type="tel"
+          name="proprietaire.telephone"
+          className="form-control"
+          value={formData.proprietaire.telephone}
+          onChange={onInputChange}
+          placeholder="0550 00 00 00"
+        />
+      </div>
 
-                <div
-                  className="border rounded p-3 text-center bg-white d-flex flex-column align-items-center justify-content-center"
-                  style={{ minHeight: '185px' }}
-                >
-                  {isFreePlan ? (
-                    <>
-                      <img
-                        src={defaultLogo}
-                        alt="Logo par défaut"
-                        className="img-fluid rounded mb-2"
-                        style={{ maxHeight: '120px', objectFit: 'contain' }}
-                      />
-                      <div className="small text-muted">
-                        Logo par défaut (plan gratuit)
-                      </div>
-                    </>
-                  ) : images.length > 0 ? (
-                    <img
-                      src={images[0].url}
-                      alt="Logo"
-                      className="img-fluid rounded"
-                      style={{ maxHeight: '140px', objectFit: 'contain' }}
-                    />
-                  ) : (
-                    <div className="text-muted py-3">
-                      <i className="fas fa-cloud-upload-alt fa-3x mb-2 d-block text-primary opacity-50"></i>
-                      <span className="small">Aucun logo sélectionné</span>
-                    </div>
-                  )}
-                </div>
-              </div>
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">Email de contact</label>
+        <input
+          type="email"
+          name="proprietaire.email"
+          className="form-control"
+          value={formData.proprietaire.email}
+          onChange={onInputChange}
+        />
+      </div>
 
-              {!isFreePlan && (
-                <div className="mt-3">
-                  <ImageUploadBoutique
-                    images={images}
-                    handleChangeImages={handleChangeImages}
-                    deleteImages={deleteImages}
-                  />
-                  {images.length === 0 && (
-                    <small className="text-danger d-block mt-1">
-                      Le logo est obligatoire
-                    </small>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">
+          Wilaya <span className="text-danger">*</span>
+        </label>
+        <select
+          name="proprietaire.wilaya"
+          className="form-select"
+          value={formData.proprietaire.wilaya}
+          onChange={onInputChange}
+        >
+          <option value="">Choisir une wilaya</option>
+          {WILAYAS_DZ.map((w) => (
+            <option key={w} value={w}>{w}</option>
+          ))}
+        </select>
+      </div>
 
-        {/* CAMPOS PRINCIPALES */}
-        <div className="col-md-8">
-          <div className="card border bg-light h-100">
-            <div className="card-body">
-              <h6 className="fw-bold text-primary mb-3">
-                <i className="fas fa-store me-2"></i> Identité de la boutique
-              </h6>
+      <div className="col-12">
+        <label className="form-label fw-semibold">Adresse</label>
+        <input
+          type="text"
+          name="proprietaire.adresse"
+          className="form-control"
+          value={formData.proprietaire.adresse}
+          onChange={onInputChange}
+          placeholder="Adresse ou repère local"
+        />
+      </div>
 
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label fw-semibold">
-                    Nom de la boutique <span className="text-danger">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="nom_boutique"
-                    className="form-control bg-white"
-                    value={formData.nom_boutique}
-                    onChange={handleInputChange}
-                    placeholder="Ex: Fashion Store Algérie"
-                    required
-                  />
-                </div>
+      {/* Métodos de cobro de la tienda hacia sus clientes */}
+      <div className="col-12">
+        <div className="card border bg-light">
+          <div className="card-body">
+            <h6 className="fw-bold mb-3">Encaissement des commandes clients</h6>
 
-                <div className="col-md-6">
-                  <label className="form-label fw-semibold">
-                    Domaine <span className="text-danger">*</span>
-                  </label>
-                  <div className="input-group">
-                    <input
-                      type="text"
-                      name="domaine_boutique"
-                      className="form-control bg-white"
-                      value={formData.domaine_boutique}
-                      onChange={handleInputChange}
-                      placeholder="ma-boutique"
-                      required
-                    />
-                    <span className="input-group-text">.marketplace.dz</span>
-                  </div>
-                </div>
-
-                <div className="col-md-6">
-                  <label className="form-label fw-semibold">Slogan</label>
-                  <input
-                    type="text"
-                    name="slogan_boutique"
-                    className="form-control bg-white"
-                    value={formData.slogan_boutique}
-                    onChange={handleInputChange}
-                    placeholder="Ex: La mode à prix discount"
-                  />
-                </div>
-
-                <div className="col-md-6">
-                  <label className="form-label fw-semibold">Date de début</label>
-                  <input
-                    type="date"
-                    name="date_debut"
-                    className="form-control bg-white"
-                    value={formData.date_debut}
-                    onChange={handleInputChange}
-                  />
-                </div>
-
-                <div className="col-12">
-                  <label className="form-label fw-semibold">
-                    Description <span className="text-danger">*</span>
-                  </label>
-                  <textarea
-                    rows={3}
-                    name="description_boutique"
-                    className="form-control bg-white"
-                    value={formData.description_boutique}
-                    onChange={handleInputChange}
-                    placeholder="Décrivez votre boutique, vos produits, vos services..."
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* COLOR PICKER CON PALETA RÁPIDA */}
-        <div className="col-12">
-          <div className="card border bg-light">
-            <div className="card-body">
-              <label className="form-label fw-bold mb-2">
-                <i className="fas fa-palette me-2 text-primary"></i> Couleur du thème
+            <div className="form-check form-switch mb-3">
+              <input
+                type="checkbox"
+                id="codSwitch"
+                name="paymentMethods.cod"
+                className="form-check-input"
+                checked={Boolean(formData.paymentMethods.cod)}
+                onChange={onInputChange}
+              />
+              <label htmlFor="codSwitch" className="form-check-label fw-semibold">
+                Paiement à la livraison (COD)
               </label>
+            </div>
 
-              <div className="d-flex flex-wrap align-items-center gap-2">
-                <div
-                  className="rounded border shadow-sm"
-                  style={{
-                    width: '42px',
-                    height: '42px',
-                    backgroundColor: formData.couleur_theme,
-                    border: '2px solid #ddd',
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => setShowColorPicker(!showColorPicker)}
-                  title="Choisir une couleur"
-                />
+            <div className="form-check form-switch mb-3">
+              <input
+                type="checkbox"
+                id="ccpSwitch"
+                name="paymentMethods.ccp.enabled"
+                className="form-check-input"
+                checked={ccpEnabled}
+                onChange={onInputChange}
+              />
+              <label htmlFor="ccpSwitch" className="form-check-label fw-semibold">
+                CCP / BaridiMob
+              </label>
+            </div>
 
-                <input
-                  type="text"
-                  className="form-control bg-white"
-                  value={formData.couleur_theme}
-                  onChange={(e) => handleColorChange({ hex: e.target.value })}
-                  placeholder="#2563eb"
-                  style={{ width: '125px' }}
-                />
-
-                <div className="d-flex flex-wrap gap-1 ms-md-2">
-                  {colorPalette.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      className="btn p-0 border-0 rounded-circle"
-                      style={{
-                        width: '28px',
-                        height: '28px',
-                        backgroundColor: color,
-                        outline:
-                          formData.couleur_theme === color ? '2px solid #000' : 'none',
-                        outlineOffset: '2px',
-                      }}
-                      onClick={() => handleColorChange({ hex: color })}
-                      title={color}
-                    />
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-outline-primary btn-sm ms-md-2"
-                  onClick={() => setShowColorPicker(!showColorPicker)}
-                >
-                  <i className="fas fa-paint-brush me-1"></i> Personnaliser
-                </button>
-              </div>
-
-              {showColorPicker && (
-                <div className="position-relative mt-2">
-                  <div
-                    className="position-fixed top-0 start-0 end-0 bottom-0"
-                    style={{ zIndex: 1040 }}
-                    onClick={() => setShowColorPicker(false)}
+            {ccpEnabled && (
+              <div className="row g-3 mt-1">
+                <div className="col-md-4">
+                  <input
+                    type="text"
+                    name="paymentMethods.ccp.holderName"
+                    className="form-control bg-white"
+                    value={formData.paymentMethods.ccp.holderName}
+                    onChange={onInputChange}
+                    placeholder="Titulaire du compte"
                   />
-                  <div className="position-absolute" style={{ zIndex: 1050 }}>
-                    <ChromePicker color={formData.couleur_theme} onChange={handleColorChange} />
-                  </div>
                 </div>
-              )}
-            </div>
+                <div className="col-md-4">
+                  <input
+                    type="text"
+                    name="paymentMethods.ccp.rip"
+                    className="form-control bg-white"
+                    value={formData.paymentMethods.ccp.rip}
+                    onChange={onInputChange}
+                    placeholder="RIP (20 chiffres)"
+                  />
+                </div>
+                <div className="col-md-4">
+                  <input
+                    type="text"
+                    name="paymentMethods.ccp.baridimob"
+                    className="form-control bg-white"
+                    value={formData.paymentMethods.ccp.baridimob}
+                    onChange={onInputChange}
+                    placeholder="Numéro / ID BaridiMob"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* PROPRIÉTAIRE */}
-      <div className="card border bg-light mt-4">
-        <div className="card-body">
-          <h5 className="mb-3 fw-bold">
-            <i className="fas fa-user text-primary me-2"></i> Propriétaire
-          </h5>
-          <div className="row g-3">
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">Nom complet</label>
-              <input
-                type="text"
-                name="proprietaire.nom"
-                className="form-control bg-white"
-                value={formData.proprietaire.nom}
-                onChange={handleInputChange}
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">Email</label>
-              <input
-                type="email"
-                name="proprietaire.email"
-                className="form-control bg-white"
-                value={formData.proprietaire.email}
-                onChange={handleInputChange}
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">Téléphone</label>
-              <input
-                type="tel"
-                name="proprietaire.telephone"
-                className="form-control bg-white"
-                value={formData.proprietaire.telephone}
-                onChange={handleInputChange}
-                placeholder="05 XX XX XX XX"
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">Wilaya</label>
-              <input
-                type="text"
-                name="proprietaire.wilaya"
-                className="form-control bg-white"
-                value={formData.proprietaire.wilaya}
-                onChange={handleInputChange}
-              />
-            </div>
-            <div className="col-12">
-              <label className="form-label fw-semibold">Adresse</label>
-              <input
-                type="text"
-                name="proprietaire.adresse"
-                className="form-control bg-white"
-                value={formData.proprietaire.adresse}
-                onChange={handleInputChange}
-              />
-            </div>
-          </div>
-        </div>
+      {/* Redes sociales */}
+      <div className="col-md-6">
+        <label className="form-label small fw-semibold">WhatsApp</label>
+        <input
+          type="text"
+          name="reseaux_sociaux.whatsapp"
+          className="form-control"
+          value={formData.reseaux_sociaux.whatsapp}
+          onChange={onInputChange}
+          placeholder="2135..."
+        />
       </div>
-
-      {/* OPCIÓN OPCIONAL: DÓNDE QUIERE RECIBIR PAGOS DE SUS CLIENTES (CCP / BARIDIMOB) */}
-      <div className="card border border-primary-subtle bg-light mt-4">
-        <div className="card-body">
-          <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
-            <div>
-              <h6 className="fw-bold mb-1 text-primary">
-                <i className="fas fa-wallet me-2"></i>
-                Réception des paiements de vos clients (Optionnel)
-              </h6>
-              <p className="text-muted small mb-0">
-                Indiquez où vos clients pourront vous envoyer l’argent par CCP ou BaridiMob lors de leurs commandes.
-              </p>
-            </div>
-            <span className="badge bg-secondary-subtle text-dark border">Facultatif</span>
-          </div>
-
-          <hr className="my-3" />
-
-          <div className="form-check form-switch mb-2">
-            <input
-              className="form-check-input"
-              type="checkbox"
-              role="switch"
-              id="switchBoutiqueCcp"
-              name="paymentMethods.ccp.enabled"
-              checked={ccpEnabled}
-              onChange={handleInputChange}
-            />
-            <label className="form-check-label fw-semibold" htmlFor="switchBoutiqueCcp">
-              Je souhaite recevoir des paiements par CCP / BaridiMob sur ma boutique
-            </label>
-          </div>
-
-          {ccpEnabled && (
-            <div className="row g-3 mt-2 pt-2 border-top">
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold">
-                  RIP / Numéro CCP de réception
-                </label>
-                <input
-                  type="text"
-                  name="paymentMethods.ccp.rip"
-                  className="form-control bg-white"
-                  value={formData.paymentMethods?.ccp?.rip || ''}
-                  onChange={handleInputChange}
-                  placeholder="Ex: 00799999000000000000"
-                />
-              </div>
-
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold">
-                  Numéro BaridiMob / Téléphone associé (optionnel)
-                </label>
-                <input
-                  type="text"
-                  name="paymentMethods.ccp.baridimob"
-                  className="form-control bg-white"
-                  value={formData.paymentMethods?.ccp?.baridimob || ''}
-                  onChange={handleInputChange}
-                  placeholder="Ex: 0550 00 00 00"
-                />
-              </div>
-
-              <div className="col-12">
-                <label className="form-label small fw-semibold">
-                  Nom du titulaire du compte
-                </label>
-                <input
-                  type="text"
-                  name="paymentMethods.ccp.holderName"
-                  className="form-control bg-white"
-                  value={formData.paymentMethods?.ccp?.holderName || ''}
-                  onChange={handleInputChange}
-                  placeholder="Nom complet affiché au client"
-                />
-              </div>
-            </div>
-          )}
-        </div>
+      <div className="col-md-6">
+        <label className="form-label small fw-semibold">Facebook</label>
+        <input
+          type="text"
+          name="reseaux_sociaux.facebook"
+          className="form-control"
+          value={formData.reseaux_sociaux.facebook}
+          onChange={onInputChange}
+          placeholder="https://facebook.com/..."
+        />
       </div>
-
-      {/* RÉSEAUX SOCIAUX */}
-      <div className="card border bg-light mt-4">
-        <div className="card-body">
-          <h5 className="mb-3 fw-bold">
-            <i className="fas fa-share-alt text-primary me-2"></i> Réseaux sociaux
-          </h5>
-          <div className="row g-3">
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">Facebook</label>
-              <input
-                type="text"
-                name="reseaux_sociaux.facebook"
-                className="form-control bg-white"
-                value={formData.reseaux_sociaux?.facebook || ''}
-                onChange={handleInputChange}
-                placeholder="https://facebook.com/..."
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">Instagram</label>
-              <input
-                type="text"
-                name="reseaux_sociaux.instagram"
-                className="form-control bg-white"
-                value={formData.reseaux_sociaux?.instagram || ''}
-                onChange={handleInputChange}
-                placeholder="https://instagram.com/..."
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">TikTok</label>
-              <input
-                type="text"
-                name="reseaux_sociaux.tiktok"
-                className="form-control bg-white"
-                value={formData.reseaux_sociaux?.tiktok || ''}
-                onChange={handleInputChange}
-                placeholder="https://tiktok.com/@..."
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">WhatsApp</label>
-              <input
-                type="text"
-                name="reseaux_sociaux.whatsapp"
-                className="form-control bg-white"
-                value={formData.reseaux_sociaux?.whatsapp || ''}
-                onChange={handleInputChange}
-                placeholder="05 XX XX XX XX"
-              />
-            </div>
-            <div className="col-12">
-              <label className="form-label fw-semibold">Site web</label>
-              <input
-                type="text"
-                name="reseaux_sociaux.website"
-                className="form-control bg-white"
-                value={formData.reseaux_sociaux?.website || ''}
-                onChange={handleInputChange}
-                placeholder="https://..."
-              />
-            </div>
-          </div>
-        </div>
+      <div className="col-md-4">
+        <label className="form-label small fw-semibold">Instagram</label>
+        <input
+          type="text"
+          name="reseaux_sociaux.instagram"
+          className="form-control"
+          value={formData.reseaux_sociaux.instagram}
+          onChange={onInputChange}
+        />
+      </div>
+      <div className="col-md-4">
+        <label className="form-label small fw-semibold">TikTok</label>
+        <input
+          type="text"
+          name="reseaux_sociaux.tiktok"
+          className="form-control"
+          value={formData.reseaux_sociaux.tiktok}
+          onChange={onInputChange}
+        />
+      </div>
+      <div className="col-md-4">
+        <label className="form-label small fw-semibold">Site web</label>
+        <input
+          type="text"
+          name="reseaux_sociaux.website"
+          className="form-control"
+          value={formData.reseaux_sociaux.website}
+          onChange={onInputChange}
+        />
       </div>
     </div>
   );
 };
 
 // ============================================================
-// STEP 3: PAIEMENT
+// PASO 4: PAGO DEL PLAN (SOLO PLANES DE PAGO)
 // ============================================================
-const StepPaiement = ({
-  formData,
-  methodesPaiement,
-  handleInputChange,
-  transactionId,
-  selectedPlan,
-}) => {
+const StepReglement = ({ formData, onInputChange }) => {
   return (
-    <div>
-      <div className="card border bg-light mb-4">
-        <div className="card-body">
-          <h5 className="fw-bold mb-3">
-            <i className="fas fa-receipt text-primary me-2"></i> Récapitulatif de votre formule
-          </h5>
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div>
-              <div className="fw-semibold">{selectedPlan?.label || formData.plan}</div>
-              <small className="text-muted">Référence : {transactionId}</small>
-            </div>
-            <div className="fs-5 fw-bold text-primary">
-              {Number(formData.montant_ttc || 0).toLocaleString()} DA
-            </div>
+    <div className="row g-4">
+      <div className="col-12">
+        <div className="p-3 rounded bg-light border d-flex justify-content-between align-items-center">
+          <div>
+            <div className="text-muted small">Plan sélectionné : {formData.plan}</div>
+            <div className="fw-bold">Durée : {formData.duree} mois</div>
+          </div>
+          <div className="h4 mb-0 fw-bold text-primary">
+            {(formData.montant_ttc || 0).toLocaleString()} DA
           </div>
         </div>
       </div>
 
-      <h6 className="fw-bold mb-3">Choisissez un mode de paiement</h6>
-      <div className="row g-3 mb-4">
-        {methodesPaiement.map((m) => (
-          <div key={m.value} className="col-md-6">
-            <label
-              className={`card h-100 cursor-pointer ${
-                formData.methode_paiement === m.value ? 'border-primary bg-primary-subtle' : 'border'
-              }`}
-              style={{ cursor: 'pointer' }}
-            >
-              <div className="card-body d-flex align-items-start gap-2">
-                <input
-                  type="radio"
-                  name="methode_paiement"
-                  value={m.value}
-                  checked={formData.methode_paiement === m.value}
-                  onChange={handleInputChange}
-                  className="form-check-input mt-1"
-                />
-                <div>
-                  <div className="fw-bold">{m.label}</div>
-                  <small className="text-muted">{m.description}</small>
-                </div>
-              </div>
-            </label>
-          </div>
-        ))}
-      </div>
-
-      <div className="row g-3 mb-3">
-        <div className="col-md-6">
-          <label className="form-label fw-semibold">Nom du client *</label>
-          <input
-            type="text"
-            name="client_nom"
-            className="form-control"
-            value={formData.client_nom}
-            onChange={handleInputChange}
-            required
-          />
-        </div>
-        <div className="col-md-6">
-          <label className="form-label fw-semibold">Téléphone *</label>
-          <input
-            type="tel"
-            name="client_telephone"
-            className="form-control"
-            value={formData.client_telephone}
-            onChange={handleInputChange}
-            required
-          />
-        </div>
-      </div>
-
-      <div className="form-check">
-        <input
-          type="checkbox"
-          id="accepteConditions"
-          name="accepte_conditions"
-          className="form-check-input"
-          checked={Boolean(formData.accepte_conditions)}
-          onChange={handleInputChange}
-        />
-        <label className="form-check-label small" htmlFor="accepteConditions">
-          J’accepte les conditions générales d’utilisation de la plateforme
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">
+          Nom de facturation <span className="text-danger">*</span>
         </label>
+        <input
+          type="text"
+          name="client_nom"
+          className="form-control"
+          value={formData.client_nom}
+          onChange={onInputChange}
+        />
+      </div>
+
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">
+          Téléphone de facturation <span className="text-danger">*</span>
+        </label>
+        <input
+          type="tel"
+          name="client_telephone"
+          className="form-control"
+          value={formData.client_telephone}
+          onChange={onInputChange}
+        />
+      </div>
+
+      <div className="col-12">
+        <label className="form-label fw-semibold">
+          Moyen de paiement <span className="text-danger">*</span>
+        </label>
+        <div className="row g-2">
+          {METHODES_PAIEMENT.map((m) => (
+            <div key={m.value} className="col-6 col-md-3">
+              <button
+                type="button"
+                className={`btn w-100 py-2 border ${
+                  formData.methode_paiement === m.value
+                    ? 'btn-primary text-white'
+                    : 'btn-light text-dark'
+                }`}
+                onClick={() =>
+                  onInputChange({ target: { name: 'methode_paiement', value: m.value } })
+                }
+              >
+                {m.label}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="col-12">
+        <div className="form-check">
+          <input
+            type="checkbox"
+            id="acceptConditions"
+            name="accepte_conditions"
+            className="form-check-input"
+            checked={Boolean(formData.accepte_conditions)}
+            onChange={onInputChange}
+          />
+          <label htmlFor="acceptConditions" className="form-check-label">
+            J&apos;accepte les conditions d&apos;utilisation et la politique de validation de la boutique.
+          </label>
+        </div>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import axios from 'axios';
 import { postDataAPI, getDataAPI, patchDataAPI, deleteDataAPI } from '../../utils/fetchData';
 import { imageUpload2 } from '../../utils/imageUpload2';
 import { createNotify } from './notifyAction'; // ✅ Importar createNotify
-
+ 
 export const BOUTIQUE_TYPES = {
   // Basic CRUD
   CREATE_BOUTIQUE: 'CREATE_BOUTIQUE',
@@ -1001,5 +1001,9 @@ export const resetBoutiquesByCategory = (categoryPath) => ({
 });
 
 export const resetAllBoutiques = () => ({
+  type: 'CLEAR_BOUTIQUES'
+});
+
+export const addView = () => ({
   type: 'CLEAR_BOUTIQUES'
 });

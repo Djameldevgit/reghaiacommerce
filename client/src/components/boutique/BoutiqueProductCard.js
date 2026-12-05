@@ -1,11 +1,11 @@
-// 📂 components/boutique/boutiquePost/BoutiqueProductCard.jsx
+// components/boutique/boutiquePost/BoutiqueProductCard.jsx
 import React, { useState, useRef, useEffect } from 'react';
 import { useHistory } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  FaStore, FaMapMarkerAlt, FaTag, FaEye, FaClock, FaEdit, FaTrash, FaArchive,
+  FaStore, FaMapMarkerAlt, FaClock, FaEdit, FaTrash, FaArchive,
   FaHeart, FaRegHeart, FaShare, FaWhatsapp, FaFacebook, FaTwitter, FaCopy, FaCheck,
-  FaStar, FaRegStar, FaEllipsisV, FaShoppingCart
+  FaStar, FaRegStar, FaEllipsisV, FaShoppingCart, FaPhoneAlt, FaCommentDots
 } from 'react-icons/fa';
 import { deleteBoutiqueProduct, updateBoutiqueProduct } from '../../redux/actions/boutiqueProductAction';
 import { buyProduct } from '../../redux/actions/cartAction';
@@ -73,7 +73,6 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
   const likesArray = Array.isArray(post?.likes) ? post.likes : [];
   const isLiked = currentUserId ? likesArray.some((id) => String(id?._id || id) === String(currentUserId)) : false;
-  const likesCount = likesArray.length;
   const mainColor = boutique?.couleur_theme || '#6366F1';
   const isActive = post?.isActive !== false;
   const showCartIcon = canUseCartForProduct(post, boutique);
@@ -96,7 +95,12 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
   const handleCardClick = (e) => {
     if (showMenu || showDeleteModal || showShareModal) return;
-    if (e.target.closest('button') || e.target.closest('a') || e.target.closest('.menu-button') || e.target.closest('.dropdown-menu')) {
+    if (
+      e.target.closest('button') ||
+      e.target.closest('a') ||
+      e.target.closest('.menu-button') ||
+      e.target.closest('.dropdown-menu')
+    ) {
       return;
     }
     if (post?._id) {
@@ -239,6 +243,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
   const handleLike = async (e) => {
     stopPropagation(e);
+    setShowMenu(false);
     if (isLiking) return;
     setIsLiking(true);
     try {
@@ -250,7 +255,52 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
   const handleShare = (e) => {
     stopPropagation(e);
+    setShowMenu(false);
     setShowShareModal(true);
+  };
+
+  const handleContactPhone = (e) => {
+    stopPropagation(e);
+    const phone =
+      post?.telephone ||
+      boutique?.telephone ||
+      boutique?.phone ||
+      boutique?.proprietaire?.telephone ||
+      '';
+    if (!phone) {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { info: 'Numéro non renseigné' }
+      });
+      return;
+    }
+    window.location.href = `tel:${String(phone).replace(/\s+/g, '')}`;
+  };
+
+  const handleOpenChat = (e) => {
+    stopPropagation(e);
+    if (!auth?.token || !auth?.user) {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { error: 'Connectez-vous pour écrire dans le chat' }
+      });
+      return;
+    }
+    const sellerId =
+      boutique?.user?._id ||
+      boutique?.user ||
+      post?.user?._id ||
+      post?.user;
+
+    if (sellerId) {
+      history.push(`/message/${sellerId}`, {
+        productId: post?._id,
+        productTitle: post?.title,
+        boutiqueId: boutique?._id
+      });
+    } else if (post?._id) {
+      history.push(`/product/${post._id}`);
+    }
   };
 
   const getShareUrl = () => `${window.location.origin}/product/${post?._id || ''}`;
@@ -322,6 +372,17 @@ const BoutiqueProductCard = ({ post, boutique }) => {
   const scoreStars = getScoreStars(post?.score);
   const shareUrl = getShareUrl();
 
+  const locationText = [
+    post?.wilaya || boutique?.wilaya,
+    post?.commune || boutique?.commune
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const createdDateText = post?.createdAt
+    ? new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+    : '';
+
   const getCartButtonStyle = () => {
     if (outOfStock || !isActive) {
       return {
@@ -358,13 +419,14 @@ const BoutiqueProductCard = ({ post, boutique }) => {
         onClick={handleCardClick}
         style={{
           cursor: 'pointer',
-          transition: 'all 0.3s ease',
+          transition: 'all 0.25s ease',
           borderRadius: '16px',
           boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
           position: 'relative',
-          zIndex: showMenu ? 20 : 1
+          zIndex: showMenu ? 1050 : 1
         }}
       >
+        {/* PARTE SUPERIOR: IMAGEN Y CONTROLES (SIN LIKE/SHARE FLOTANTES) */}
         <div
           className="position-relative"
           style={{
@@ -497,190 +559,179 @@ const BoutiqueProductCard = ({ post, boutique }) => {
             {formatPrice(post?.price)}
           </span>
 
-          {/* MENÚ DE TRES PUNTOS CENTRADO EN LA TARJETA (BOOTSTRAP 5) */}
-          {canEdit && (
-            <div
-              ref={menuRef}
-              className="position-absolute top-0 end-0 m-2"
-              style={{ zIndex: 100 }}
-            >
-              <button
-                type="button"
-                className="menu-button btn btn-dark rounded-circle p-0 d-flex align-items-center justify-content-center"
-                title="Options du produit"
-                aria-expanded={showMenu}
-                onClick={(e) => {
-                  stopPropagation(e);
-                  setShowMenu((prev) => !prev);
-                }}
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  backgroundColor: 'rgba(0,0,0,0.8)',
-                  border: '2px solid #fff'
-                }}
-              >
-                <FaEllipsisV size={13} color="#fff" />
-              </button>
-
-              {showMenu && (
-                <ul
-                  className="dropdown-menu show shadow border-0 py-2"
-                  style={{
-                    position: 'fixed',
-                    top: '50%',
-                    left: '50%',
-                    right: 'auto',
-                    bottom: 'auto',
-                    transform: 'translate(-50%, -50%)',
-                    minWidth: '190px',
-                    maxWidth: '90vw',
-                    borderRadius: '12px',
-                    zIndex: 1060
-                  }}
-                >
-                  <li>
-                    <button
-                      type="button"
-                      className="dropdown-item d-flex align-items-center gap-2 py-2"
-                      onClick={handleEdit}
-                    >
-                      <FaEdit size={14} className="text-primary" />
-                      <span>Modifier</span>
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      className="dropdown-item d-flex align-items-center gap-2 py-2"
-                      onClick={handleToggleActive}
-                    >
-                      <FaArchive size={14} className="text-warning" />
-                      <span>{isActive ? 'Désactiver' : 'Activer'}</span>
-                    </button>
-                  </li>
-                  <li><hr className="dropdown-divider my-1" /></li>
-                  <li>
-                    <button
-                      type="button"
-                      className="dropdown-item d-flex align-items-center gap-2 py-2 text-danger"
-                      onClick={(e) => {
-                        stopPropagation(e);
-                        setShowMenu(false);
-                        setShowDeleteModal(true);
-                      }}
-                    >
-                      <FaTrash size={14} />
-                      <span>Supprimer</span>
-                    </button>
-                  </li>
-                </ul>
-              )}
-            </div>
-          )}
-
-          {/* Overlay Like / Compartir */}
+          {/* MENÚ DE TRES PUNTOS (INCLUYE J'AIME Y PARTAGER + OPCIONES DE EDICIÓN) */}
           <div
-            className="card-hover-actions position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center gap-2"
-            style={{
-              backgroundColor: 'rgba(0,0,0,0.45)',
-              opacity: 0,
-              transition: 'opacity 0.25s ease',
-              zIndex: 5,
-              pointerEvents: 'none',
-              borderTopLeftRadius: '16px',
-              borderTopRightRadius: '16px'
-            }}
+            ref={menuRef}
+            className="position-absolute top-0 end-0 m-2"
+            style={{ zIndex: 100 }}
           >
             <button
               type="button"
-              className="btn btn-light btn-sm rounded-circle action-button d-flex align-items-center justify-content-center"
-              title={isLiked ? 'Retirer le like' : 'Aimer'}
-              onClick={handleLike}
-              disabled={isLiking}
-              style={{ width: '36px', height: '36px', pointerEvents: 'auto' }}
+              className="menu-button btn btn-dark rounded-circle p-0 d-flex align-items-center justify-content-center"
+              title="Options"
+              aria-expanded={showMenu}
+              onClick={(e) => {
+                stopPropagation(e);
+                setShowMenu((prev) => !prev);
+              }}
+              style={{
+                width: '32px',
+                height: '32px',
+                backgroundColor: 'rgba(0,0,0,0.8)',
+                border: '2px solid #fff'
+              }}
             >
-              {isLiking ? (
-                <span className="spinner-border spinner-border-sm" role="status" />
-              ) : isLiked ? (
-                <FaHeart className="text-danger" />
-              ) : (
-                <FaRegHeart />
-              )}
+              <FaEllipsisV size={13} color="#fff" />
             </button>
 
-            <button
-              type="button"
-              className="btn btn-light btn-sm rounded-circle action-button share-btn d-flex align-items-center justify-content-center"
-              title="Partager"
-              onClick={handleShare}
-              style={{ width: '36px', height: '36px', pointerEvents: 'auto' }}
-            >
-              <FaShare />
-            </button>
+            {showMenu && (
+              <ul
+                className="dropdown-menu show shadow border-0 py-2"
+                style={{
+                  position: 'fixed',
+                  top: '50%',
+                  left: '50%',
+                  right: 'auto',
+                  bottom: 'auto',
+                  transform: 'translate(-50%, -50%)',
+                  minWidth: '195px',
+                  maxWidth: '90vw',
+                  borderRadius: '12px',
+                  zIndex: 2000
+                }}
+              >
+                <li>
+                  <button
+                    type="button"
+                    className="dropdown-item d-flex align-items-center gap-2 py-2"
+                    onClick={handleLike}
+                    disabled={isLiking}
+                  >
+                    {isLiked ? (
+                      <FaHeart size={14} className="text-danger" />
+                    ) : (
+                      <FaRegHeart size={14} />
+                    )}
+                    <span>{isLiked ? "Je n'aime plus" : "J'aime"}</span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="dropdown-item d-flex align-items-center gap-2 py-2"
+                    onClick={handleShare}
+                  >
+                    <FaShare size={14} />
+                    <span>Partager</span>
+                  </button>
+                </li>
+
+                {canEdit && (
+                  <>
+                    <li><hr className="dropdown-divider my-1" /></li>
+                    <li>
+                      <button
+                        type="button"
+                        className="dropdown-item d-flex align-items-center gap-2 py-2"
+                        onClick={handleEdit}
+                      >
+                        <FaEdit size={14} />
+                        <span>Modifier</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        className="dropdown-item d-flex align-items-center gap-2 py-2"
+                        onClick={handleToggleActive}
+                      >
+                        <FaArchive size={14} />
+                        <span>{isActive ? 'Désactiver' : 'Activer'}</span>
+                      </button>
+                    </li>
+                    <li><hr className="dropdown-divider my-1" /></li>
+                    <li>
+                      <button
+                        type="button"
+                        className="dropdown-item d-flex align-items-center gap-2 py-2 text-danger"
+                        onClick={(e) => {
+                          stopPropagation(e);
+                          setShowMenu(false);
+                          setShowDeleteModal(true);
+                        }}
+                      >
+                        <FaTrash size={14} />
+                        <span>Supprimer</span>
+                      </button>
+                    </li>
+                  </>
+                )}
+              </ul>
+            )}
           </div>
         </div>
 
-        <div className="card-body d-flex flex-column p-3">
-          <h6 className="fw-bold mb-2" style={{ fontSize: '1rem', lineHeight: '1.3' }}>
+        {/* FOOTER / CUERPO EN 3 FILAS COMPACTAS, ALINEADO A LA IZQUIERDA */}
+        <div className="card-body d-flex flex-column text-start p-2 p-sm-3" style={{ gap: '6px' }}>
+          {/* Fila 1: Título en mayúsculas */}
+          <div
+            className="fw-bold text-uppercase text-dark"
+            style={{
+              fontSize: '0.9rem',
+              lineHeight: '1.25',
+              overflowWrap: 'anywhere',
+              wordBreak: 'break-word'
+            }}
+          >
             {post?.title}
-          </h6>
-
-          {post?.description && (
-            <p className="text-muted small mb-2" style={{ fontSize: '0.8rem', lineHeight: '1.4' }}>
-              {post.description.length > 100
-                ? `${post.description.substring(0, 100)}...`
-                : post.description}
-            </p>
-          )}
-
-          <div className="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
-            <div className="d-flex align-items-center text-muted small" title={`${post?.views || 0} vues`}>
-              <FaEye size={12} className="me-1" />
-              <span>{post?.views || 0}</span>
-            </div>
-
-            <div className="d-flex align-items-center text-muted small" title={`${likesCount} likes`}>
-              <FaHeart size={12} className="me-1 text-danger" />
-              <span>{likesCount}</span>
-            </div>
-
-            <div className="d-flex align-items-center text-muted small" title="Date de publication">
-              <FaClock size={12} className="me-1" />
-              <span>
-                {post?.createdAt
-                  ? new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
-                  : ''}
-              </span>
-            </div>
           </div>
 
-          {post?.wilaya && (
-            <div className="d-flex align-items-center text-muted small mt-2">
-              <FaMapMarkerAlt size={10} className="me-1 text-danger" />
-              <span>{post.wilaya}{post?.commune ? `, ${post.commune}` : ''}</span>
-            </div>
-          )}
+          {/* Fila 2: Wilaya, commune y fecha de creación */}
+          <div
+            className="d-flex align-items-center justify-content-between flex-wrap text-muted small bg-light rounded px-2 py-1"
+            style={{ gap: '6px', fontSize: '0.76rem' }}
+          >
+            <span
+              className="d-inline-flex align-items-center"
+              style={{ gap: '4px', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+            >
+              <FaMapMarkerAlt size={11} className="flex-shrink-0" />
+              <span>{locationText || 'Algérie'}</span>
+            </span>
 
-          {(post?.categorie || post?.subCategory) && (
-            <div className="mt-2">
-              <span
-                style={{
-                  backgroundColor: `${mainColor}15`,
-                  color: mainColor,
-                  padding: '0.2rem 0.6rem',
-                  borderRadius: '20px',
-                  fontSize: '0.7rem',
-                  fontWeight: '500',
-                  display: 'inline-block'
-                }}
-              >
-                <FaTag size={10} className="me-1" />
-                {post.categorie}
-                {post?.subCategory && ` / ${post.subCategory}`}
+            {createdDateText && (
+              <span className="d-inline-flex align-items-center flex-shrink-0" style={{ gap: '4px' }}>
+                <FaClock size={11} />
+                <span>{createdDateText}</span>
               </span>
+            )}
+          </div>
+
+          {/* Fila 3: Dos partes iguales -> Contactar / Chat */}
+          <div className="row g-2 mt-auto pt-1">
+            <div className="col-6">
+              <button
+                type="button"
+                className="btn btn-light border btn-sm w-100 d-flex align-items-center justify-content-start text-start text-dark fw-semibold"
+                style={{ gap: '6px', fontSize: '0.76rem' }}
+                onClick={handleContactPhone}
+              >
+                <FaPhoneAlt size={11} className="flex-shrink-0" />
+                <span className="text-truncate">Appeler</span>
+              </button>
             </div>
-          )}
+            <div className="col-6">
+              <button
+                type="button"
+                className="btn btn-light border btn-sm w-100 d-flex align-items-center justify-content-start text-start text-dark fw-semibold"
+                style={{ gap: '6px', fontSize: '0.76rem' }}
+                onClick={handleOpenChat}
+              >
+                <FaCommentDots size={12} className="flex-shrink-0" />
+                <span className="text-truncate">Chat</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -810,21 +861,12 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
       <style>{`
         .boutique-product-card:hover {
-          transform: translateY(-5px);
-          box-shadow: 0 12px 24px rgba(0,0,0,0.12) !important;
+          transform: translateY(-4px);
+          box-shadow: 0 10px 22px rgba(0,0,0,0.11) !important;
         }
         .boutique-product-card:hover img {
-          transform: scale(1.05);
+          transform: scale(1.04);
         }
-        .boutique-product-card:hover .card-hover-actions {
-          opacity: 1 !important;
-        }
-        .action-button {
-          transition: transform 0.2s ease;
-        }
-        .action-button:hover {
-          transform: scale(1.1);
-        }s
       `}</style>
     </>
   );

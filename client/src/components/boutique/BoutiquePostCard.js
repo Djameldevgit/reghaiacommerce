@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, Form, Button, Dropdown } from 'react-bootstrap';
+import { Modal, Form, Button } from 'react-bootstrap';
 import { useHistory } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  FaStore, FaCheckCircle, FaMapMarkerAlt, FaTag, FaEye,
-  FaBoxes, FaClock, FaCrown, FaFlag, FaStar, FaRegStar,
-  FaHeart, FaRegHeart, FaShare, FaBookmark, FaRegBookmark,
-  FaEllipsisV, FaEdit, FaTrash, FaToggleOn, FaToggleOff, FaCreditCard
+  FaStore, FaCheckCircle, FaMapMarkerAlt, FaCrown, FaFlag,
+  FaEllipsisV, FaEdit, FaTrash, FaToggleOff, FaCreditCard,
+  FaPhoneAlt, FaUserPlus, FaUserCheck, FaBoxOpen
 } from 'react-icons/fa';
-import { deleteBoutique } from '../../redux/actions/boutiqueAction';
+import { deleteBoutique, followBoutique } from '../../redux/actions/boutiqueAction';
 import { GLOBALTYPES } from '../../redux/actions/globalTypes';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -19,8 +18,13 @@ const CARD_STYLES = `
 
   .bc-root {
     font-family: 'DM Sans', 'Segoe UI', sans-serif;
-    --bc-t: all 0.26s cubic-bezier(0.4,0,0.2,1);
+    --bc-t: all 0.22s cubic-bezier(0.4,0,0.2,1);
     height: 100%;
+    position: relative;
+  }
+
+  .bc-root--menu-open {
+    z-index: 1050;
   }
 
   /* ── Card wrapper ─────────────────────────────────────── */
@@ -39,8 +43,8 @@ const CARD_STYLES = `
   }
 
   .bc-card:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 16px 40px rgba(0,0,0,0.13);
+    transform: translateY(-4px);
+    box-shadow: 0 14px 32px rgba(0,0,0,0.12);
     border-color: transparent;
   }
 
@@ -112,11 +116,12 @@ const CARD_STYLES = `
     display: flex;
     align-items: center;
     gap: 6px;
-    z-index: 4;
+    z-index: 20;
   }
 
-  .bc-manage-toggle::after {
-    display: none !important;
+  .bc-manage-wrap {
+    position: relative;
+    z-index: 30;
   }
 
   .bc-manage-btn {
@@ -124,7 +129,7 @@ const CARD_STYLES = `
     height: 30px;
     border-radius: 50%;
     border: 1.5px solid rgba(255,255,255,0.75);
-    background: rgba(17,24,39,0.72);
+    background: rgba(17,24,39,0.78);
     color: #fff;
     display: inline-flex;
     align-items: center;
@@ -135,11 +140,11 @@ const CARD_STYLES = `
   }
 
   .bc-manage-btn:hover {
-    background: rgba(17,24,39,0.92);
+    background: rgba(17,24,39,0.95);
     transform: scale(1.06);
   }
 
-  /* Menú de gestión centrado dentro del card */
+  /* Menú desplegable siempre por encima del logo/avatar */
   .bc-manage-menu {
     position: fixed !important;
     top: 50% !important;
@@ -147,22 +152,43 @@ const CARD_STYLES = `
     right: auto !important;
     bottom: auto !important;
     transform: translate(-50%, -50%) !important;
-    min-width: 210px;
+    min-width: 215px;
     max-width: 90vw;
     border-radius: 14px !important;
     padding: 6px !important;
-    box-shadow: 0 18px 44px rgba(17,24,39,0.26) !important;
-    z-index: 1060 !important;
+    background: #fff !important;
+    box-shadow: 0 20px 50px rgba(17,24,39,0.32) !important;
+    z-index: 2000 !important;
+    display: block !important;
   }
 
-  .bc-manage-menu .dropdown-item {
+  .bc-manage-item {
+    width: 100%;
+    border: none;
+    background: transparent;
     border-radius: 9px;
     padding: 9px 12px;
     font-size: 0.85rem;
     font-weight: 600;
+    color: #1f2937;
     display: flex;
     align-items: center;
     gap: 8px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .bc-manage-item:hover {
+    background: #f3f4f6;
+  }
+
+  .bc-manage-item--danger {
+    color: #dc2626;
+  }
+
+  .bc-manage-item--danger:hover {
+    background: #fef2f2;
   }
 
   /* ── Logo ─────────────────────────────────────────────── */
@@ -193,7 +219,7 @@ const CARD_STYLES = `
     flex-shrink: 0;
   }
 
-  .bc-card:hover .bc-logo { transform: scale(1.06); }
+  .bc-card:hover .bc-logo { transform: scale(1.05); }
 
   .bc-logo img {
     width: 100%;
@@ -214,201 +240,162 @@ const CARD_STYLES = `
 
   .bc-logo-dot--inactive { background: #9ca3af; }
 
-  /* ── Body ─────────────────────────────────────────────── */
-  .bc-body {
+  /* ── Body inferior (izquierda, 4 filas compactas, salto de línea automático) ── */
+  .bc-info-body {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding: 10px 16px 14px;
+    align-items: stretch;
+    text-align: left;
+    padding: 8px 14px 12px;
     flex: 1;
     min-height: 0;
-  }
-
-  .bc-name {
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: 1.08rem;
-    font-weight: 800;
-    text-align: center;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin: 0 0 4px;
-    line-height: 1.25;
-    background: linear-gradient(135deg, var(--bc-color, #2563eb), var(--bc-color-dark, #1e40af));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
-  .bc-slogan {
-    font-size: 0.76rem;
-    color: #9ca3af;
-    font-style: italic;
-    text-align: center;
-    margin: 0 0 10px;
-    line-height: 1.4;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-
-  .bc-category-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 13px;
-    border-radius: 50px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    border: 1.5px solid transparent;
-    margin-bottom: 6px;
-    flex-shrink: 0;
-  }
-
-  /* ── Estrellas ────────────────────────────────────────── */
-  .bc-stars {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    margin-bottom: 4px;
-  }
-
-  .bc-reviews {
-    font-size: 0.70rem;
-    color: #9ca3af;
-    font-weight: 600;
-  }
-
-  /* ── Footer stats ─────────────────────────────────────── */
-  .bc-footer {
-    border-top: 1px solid #f1f5f9;
-    background: #fafbfc;
-    padding: 10px 14px;
-    flex-shrink: 0;
-  }
-
-  .bc-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    background: #fff;
     gap: 4px;
   }
 
-  .bc-stat {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 6px 4px;
-    border-radius: 10px;
-    transition: var(--bc-t);
-  }
-
-  .bc-stat:hover { background: #f1f5f9; }
-
-  .bc-stat-icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
+  .bc-top-strip {
     display: flex;
     align-items: center;
-    justify-content: center;
-    margin-bottom: 1px;
+    justify-content: flex-end;
+    min-height: 18px;
   }
 
-  .bc-stat-value {
-    font-size: 0.80rem;
+  .bc-row-wrap {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+  }
+
+  /* Fila 1: Nombre en mayúsculas */
+  .bc-row-name {
+    font-size: 0.92rem;
     font-weight: 800;
-    color: #111827;
-    line-height: 1;
-  }
-
-  .bc-stat-label {
-    font-size: 0.62rem;
-    color: #9ca3af;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: #111827;
+    margin: 0;
+    line-height: 1.25;
   }
 
-  /* ── Acciones ─────────────────────────────────────────── */
-  .bc-actions {
+  /* Fila 2: Slogan */
+  .bc-row-slogan {
+    font-size: 0.78rem;
+    color: #4b5563;
+    background: #f9fafb;
+    padding: 3px 8px;
+    border-radius: 6px;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  /* Fila 3: Wilaya, commune y número de productos en la misma fila */
+  .bc-row-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 6px;
-    padding: 8px 14px 10px;
-    border-top: 1px solid #f1f5f9;
-    background: #fff;
+    font-size: 0.76rem;
+    color: #374151;
+    background: #f9fafb;
+    padding: 4px 8px;
+    border-radius: 6px;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .bc-meta-loc {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .bc-meta-prod {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    color: #111827;
+    background: #eef2f6;
+    padding: 2px 7px;
+    border-radius: 5px;
     flex-shrink: 0;
   }
 
-  .bc-act-btn {
+  /* Fila 4: Teléfono y botón Suivre */
+  .bc-row-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 6px;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .bc-phone {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 5px 11px;
-    border-radius: 50px;
-    border: 1.5px solid #e5e7eb;
-    background: #fff;
-    color: #6b7280;
-    font-size: 0.74rem;
+    font-size: 0.78rem;
     font-weight: 600;
+    color: #111827;
+    background: #f3f4f6;
+    padding: 4px 8px;
+    border-radius: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .bc-follow-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 50px;
+    border: 1px solid #111827;
+    background: #fff;
+    color: #111827;
+    font-size: 0.75rem;
+    font-weight: 700;
     cursor: pointer;
     transition: var(--bc-t);
-    font-family: 'DM Sans', sans-serif;
-    white-space: nowrap;
+    flex-shrink: 0;
   }
 
-  .bc-act-btn:hover { background: #f3f4f6; transform: translateY(-1px); }
-
-  .bc-act-btn--liked {
-    background: #fef2f2;
-    border-color: #fca5a5;
-    color: #ef4444;
+  .bc-follow-btn:hover {
+    background: #f3f4f6;
   }
 
-  .bc-act-btn--saved {
-    border-color: #fbbf24;
-    color: #d97706;
-    background: #fffbeb;
-  }
-
-  .bc-act-btn--report {
-    border-color: transparent;
-    background: transparent;
-    color: #d1d5db;
-    padding: 5px 8px;
-  }
-
-  .bc-act-btn--report:hover { color: #ef4444; background: #fef2f2; border-color: #fca5a5; }
-
-  /* ── Share tooltip ────────────────────────────────────── */
-  .bc-share-tooltip {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%);
+  .bc-follow-btn--active {
     background: #111827;
     color: #fff;
-    padding: 8px 18px;
-    border-radius: 50px;
-    font-size: 0.80rem;
-    font-weight: 600;
-    z-index: 9999;
-    pointer-events: none;
-    animation: bcToastIn 0.2s ease, bcToastOut 0.3s ease 1.7s forwards;
   }
 
-  @keyframes bcToastIn  { from { opacity:0; transform: translateX(-50%) translateY(10px); } to { opacity:1; transform: translateX(-50%) translateY(0); } }
-  @keyframes bcToastOut { from { opacity:1; } to { opacity:0; } }
+  .bc-report-trigger {
+    border: none;
+    background: transparent;
+    color: #6b7280;
+    padding: 2px 5px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .bc-report-trigger:hover {
+    background: #f3f4f6;
+    color: #111827;
+  }
 
   /* ── Animación entrada card ───────────────────────────── */
-  .bc-card { animation: bcFadeUp 0.3s ease both; }
+  .bc-card { animation: bcFadeUp 0.28s ease both; }
 
   @keyframes bcFadeUp {
-    from { opacity: 0; transform: translateY(12px); }
+    from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }
   }
 
@@ -417,11 +404,8 @@ const CARD_STYLES = `
     .bc-banner  { height: 90px; }
     .bc-logo    { width: 78px; height: 78px; }
     .bc-logo-wrap { margin-top: -40px; }
-    .bc-name    { font-size: 0.96rem; }
-    .bc-body    { padding: 8px 12px 10px; }
-    .bc-stats   { grid-template-columns: repeat(4, 1fr); gap: 2px; }
-    .bc-stat-icon { width: 24px; height: 24px; border-radius: 6px; }
-    .bc-stat-value { font-size: 0.74rem; }
+    .bc-row-name { font-size: 0.86rem; }
+    .bc-info-body { padding: 8px 11px 10px; }
   }
 `;
 
@@ -436,8 +420,6 @@ const adjustColor = (hex, pct) => {
   } catch { return hex; }
 };
 
-const fmt = (n) => n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'k' : String(n || 0);
-
 const CATEGORY_COLORS = {
   automobiles: '#f97316', véhicules: '#f97316',
   informatique: '#06b6d4', téléphonie: '#06b6d4',
@@ -448,23 +430,6 @@ const CATEGORY_COLORS = {
   sport: '#3b82f6', services: '#6366f1',
 };
 
-/* ─── Estrellas ─────────────────────────────────────────────── */
-const Stars = ({ rating = 0 }) => {
-  const stars = [];
-  const r = Math.round(rating * 2) / 2;
-  for (let i = 1; i <= 5; i++) {
-    if (i <= Math.floor(r)) stars.push(<FaStar key={i} color="#f59e0b" size={11} />);
-    else if (i === Math.ceil(r) && r % 1) stars.push(
-      <span key={i} style={{ position:'relative', display:'inline-block', width:11, height:11 }}>
-        <FaRegStar color="#d1d5db" size={11} />
-        <FaStar color="#f59e0b" size={11} style={{ position:'absolute', top:0, left:0, clipPath:'inset(0 50% 0 0)' }} />
-      </span>
-    );
-    else stars.push(<FaRegStar key={i} color="#d1d5db" size={11} />);
-  }
-  return <>{stars}</>;
-};
-
 /* ═══════════════════════════════════════════════════════════════
    COMPONENTE PRINCIPAL
    ═══════════════════════════════════════════════════════════════ */
@@ -473,16 +438,23 @@ const BoutiquePostCard = ({ boutique, showActions = true, canManage = false, onD
   const dispatch = useDispatch();
   const auth     = useSelector(s => s.auth);
 
-  const [imageError,       setImageError]       = useState(false);
-  const [showReportModal,  setShowReportModal]   = useState(false);
-  const [showDeleteModal,  setShowDeleteModal]   = useState(false);
-  const [isDeleting,       setIsDeleting]        = useState(false);
-  const [isLiked,          setIsLiked]           = useState(false);
-  const [isSaved,          setIsSaved]           = useState(false);
-  const [showShareTooltip, setShowShareTooltip]  = useState(false);
-  const [showMenu,         setShowMenu]          = useState(false);
+  const [imageError,      setImageError]      = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting,      setIsDeleting]      = useState(false);
+  const [isFollowing,     setIsFollowing]     = useState(false);
+  const [isFollowLoading, setIsFollowLoading] = useState(false);
+  const [showMenu,        setShowMenu]        = useState(false);
 
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    const followers = Array.isArray(boutique?.followers) ? boutique.followers : [];
+    const uid = auth?.user?._id;
+    if (uid) {
+      setIsFollowing(followers.some((f) => String(f?._id || f) === String(uid)));
+    }
+  }, [boutique?.followers, auth?.user?._id]);
 
   useEffect(() => {
     const handleOutsideClick = (e) => {
@@ -523,21 +495,62 @@ const BoutiquePostCard = ({ boutique, showActions = true, canManage = false, onD
   const planLabel = { premium:'Premium', basique:'Basique', gratuit:'Gratuit' }[boutique.plan] || 'Pro';
   const planClass = `bc-badge--plan-${boutique.plan || 'gratuit'}`;
 
+  const sloganText =
+    boutique?.slogan_boutique ||
+    boutique?.slogan ||
+    '';
+
+  const locationText = [
+    boutique?.wilaya || boutique?.proprietaire?.wilaya,
+    boutique?.commune || boutique?.proprietaire?.commune
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const productCount = Number(
+    boutique?.stats?.produits ??
+    boutique?.productsCount ??
+    (Array.isArray(boutique?.produits) ? boutique.produits.length : 0)
+  ) || 0;
+
+  const productLabel = `${productCount} produit${productCount > 1 ? 's' : ''}`;
+
+  const phoneText =
+    boutique?.telephone ||
+    boutique?.phone ||
+    boutique?.proprietaire?.telephone ||
+    'Non renseigné';
+
   const handleClick = (e) => {
     if (showMenu || showReportModal || showDeleteModal) return;
     if (
-      e.target.closest('.bc-act-btn') ||
-      e.target.closest('.bc-manage-btn') ||
+      e.target.closest('.bc-follow-btn') ||
+      e.target.closest('.bc-report-trigger') ||
+      e.target.closest('.bc-manage-wrap') ||
       e.target.closest('.bc-manage-menu')
     ) return;
     history.push(`/boutique/${boutique._id}`);
   };
 
-  const handleShare = (e) => {
+  const handleFollow = async (e) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(window.location.origin + `/boutique/${boutique._id}`);
-    setShowShareTooltip(true);
-    setTimeout(() => setShowShareTooltip(false), 2000);
+    if (isFollowLoading) return;
+    if (!auth?.token || !auth?.user) {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { error: 'Connectez-vous pour suivre cette boutique' }
+      });
+      return;
+    }
+    setIsFollowLoading(true);
+    try {
+      if (typeof followBoutique === 'function') {
+        await dispatch(followBoutique({ id: boutique._id, auth }));
+      }
+      setIsFollowing((prev) => !prev);
+    } finally {
+      setIsFollowLoading(false);
+    }
   };
 
   const handleEdit = (e) => {
@@ -594,7 +607,7 @@ const BoutiquePostCard = ({ boutique, showActions = true, canManage = false, onD
       <style>{CARD_STYLES}</style>
 
       <div
-        className="bc-root"
+        className={`bc-root ${showMenu ? 'bc-root--menu-open' : ''}`}
         style={{ '--bc-color': theme, '--bc-color-dark': themeDark }}
       >
         <div
@@ -627,37 +640,32 @@ const BoutiquePostCard = ({ boutique, showActions = true, canManage = false, onD
               </span>
 
               {showManageMenu && (
-                <Dropdown
-                  show={showMenu}
-                  onToggle={(nextShow, meta) => {
-                    if (meta?.source === 'select' || meta?.source === 'click') {
-                      setShowMenu(nextShow);
-                    }
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Dropdown.Toggle
-                    as="button"
+                <div className="bc-manage-wrap" onClick={(e) => e.stopPropagation()}>
+                  <button
                     type="button"
-                    className="bc-manage-btn bc-manage-toggle"
+                    className="bc-manage-btn"
                     title="Gérer la boutique"
+                    aria-expanded={showMenu}
                     onClick={(e) => {
                       e.stopPropagation();
                       setShowMenu((prev) => !prev);
                     }}
                   >
                     <FaEllipsisV size={12} />
-                  </Dropdown.Toggle>
+                  </button>
 
                   {showMenu && (
-                    <Dropdown.Menu show className="bc-manage-menu border-0">
-                      <Dropdown.Item onClick={handleEdit}>
+                    <div
+                      className="dropdown-menu bc-manage-menu border-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button type="button" className="bc-manage-item" onClick={handleEdit}>
                         <FaEdit className="text-primary" />
                         <span>Modifier</span>
-                      </Dropdown.Item>
+                      </button>
 
                       {!boutique.pendiente && (
-                        <Dropdown.Item onClick={handleActivate}>
+                        <button type="button" className="bc-manage-item" onClick={handleActivate}>
                           {isActive ? (
                             <>
                               <FaToggleOff className="text-success" />
@@ -669,13 +677,14 @@ const BoutiquePostCard = ({ boutique, showActions = true, canManage = false, onD
                               <span>Activer</span>
                             </>
                           )}
-                        </Dropdown.Item>
+                        </button>
                       )}
 
-                      <Dropdown.Divider />
+                      <hr className="dropdown-divider my-1" />
 
-                      <Dropdown.Item
-                        className="text-danger"
+                      <button
+                        type="button"
+                        className="bc-manage-item bc-manage-item--danger"
                         onClick={(e) => {
                           e.stopPropagation();
                           setShowMenu(false);
@@ -684,10 +693,10 @@ const BoutiquePostCard = ({ boutique, showActions = true, canManage = false, onD
                       >
                         <FaTrash />
                         <span>Supprimer</span>
-                      </Dropdown.Item>
-                    </Dropdown.Menu>
+                      </button>
+                    </div>
                   )}
-                </Dropdown>
+                </div>
               )}
             </div>
           </div>
@@ -703,118 +712,77 @@ const BoutiquePostCard = ({ boutique, showActions = true, canManage = false, onD
             <div className={`bc-logo-dot ${!isActive ? 'bc-logo-dot--inactive' : ''}`} />
           </div>
 
-          {/* ══ BODY ════════════════════════════════════════ */}
-          <div className="bc-body">
-            <h6 className="bc-name">{boutique.nom_boutique}</h6>
-
-            {boutique.slogan_boutique && (
-              <p className="bc-slogan">&ldquo;{boutique.slogan_boutique}&rdquo;</p>
-            )}
-
-            <span
-              className="bc-category-pill"
-              style={{
-                background: `${theme}12`,
-                color: theme,
-                borderColor: `${theme}28`,
-              }}
-            >
-              <FaTag size={9} />
-              {boutique.categorie || 'Boutique'}
-            </span>
-
-            {boutique.stats?.notes > 0 && (
-              <div className="bc-stars">
-                <Stars rating={boutique.stats.notes} />
-                <span className="bc-reviews ms-1">({boutique.stats.avis || 0})</span>
+          {/* ══ PARTE INFERIOR (4 FILAS, EXPANSIÓN AUTOMÁTICA ABAJO) ══ */}
+          <div className="bc-info-body">
+            {showActions && (
+              <div className="bc-top-strip">
+                <button
+                  type="button"
+                  className="bc-report-trigger"
+                  onClick={e => { e.stopPropagation(); setShowReportModal(true); }}
+                  title="Signaler"
+                >
+                  <FaFlag size={11} />
+                </button>
               </div>
             )}
-          </div>
 
-          {/* ══ STATS ═══════════════════════════════════════ */}
-          <div className="bc-footer">
-            <div className="bc-stats">
-              <div className="bc-stat">
-                <div className="bc-stat-icon" style={{ background:`${theme}14` }}>
-                  <FaBoxes size={13} color={theme} />
-                </div>
-                <span className="bc-stat-value">{fmt(boutique.stats?.produits)}</span>
-                <span className="bc-stat-label">Produits</span>
+            {/* Fila 1: Nombre de la boutique en mayúsculas */}
+            <div className="bc-row-name bc-row-wrap">
+              {boutique.nom_boutique}
+            </div>
+
+            {/* Fila 2: Slogan */}
+            {sloganText && (
+              <div className="bc-row-slogan bc-row-wrap">
+                {sloganText}
               </div>
-              <div className="bc-stat">
-                <div className="bc-stat-icon" style={{ background:'#e0f2fe' }}>
-                  <FaEye size={13} color="#0ea5e9" />
-                </div>
-                <span className="bc-stat-value">{fmt(boutique.stats?.vues)}</span>
-                <span className="bc-stat-label">Vues</span>
+            )}
+
+            {/* Fila 3: Wilaya, commune y número de productos en la misma fila */}
+            <div className="bc-row-meta">
+              <div className="bc-meta-loc bc-row-wrap">
+                <FaMapMarkerAlt size={11} className="flex-shrink-0" />
+                <span>{locationText || 'Algérie'}</span>
               </div>
-              <div className="bc-stat">
-                <div className="bc-stat-icon" style={{ background:'#fce7f3' }}>
-                  <FaMapMarkerAlt size={12} color="#ec4899" />
-                </div>
-                <span className="bc-stat-value" style={{ fontSize:'0.65rem', textAlign:'center', lineHeight:1.2 }}>
-                  {boutique.proprietaire?.wilaya || 'DZ'}
-                </span>
-                <span className="bc-stat-label">Ville</span>
-              </div>
-              <div className="bc-stat">
-                <div className="bc-stat-icon" style={{ background:'#f5f3ff' }}>
-                  <FaClock size={12} color="#8b5cf6" />
-                </div>
-                <span className="bc-stat-value" style={{ fontSize:'0.65rem', textAlign:'center', lineHeight:1.2 }}>
-                  {boutique.createdAt
-                    ? new Date(boutique.createdAt).toLocaleDateString('fr-FR', { month:'short', year:'2-digit' })
-                    : ''}
-                </span>
-                <span className="bc-stat-label">Depuis</span>
+              <div className="bc-meta-prod flex-shrink-0">
+                <FaBoxOpen size={11} />
+                <span>{productLabel}</span>
               </div>
             </div>
-          </div>
 
-          {/* ══ ACTIONS ═════════════════════════════════════ */}
-          {showActions && (
-            <div className="bc-actions">
-              <button
-                type="button"
-                className={`bc-act-btn ${isLiked ? 'bc-act-btn--liked' : ''}`}
-                onClick={e => { e.stopPropagation(); setIsLiked(p => !p); }}
-              >
-                {isLiked ? <FaHeart size={12} /> : <FaRegHeart size={12} />}
-                J&apos;aime
-              </button>
+            {/* Fila 4: Teléfono y botón Suivre */}
+            <div className="bc-row-bottom">
+              <div className="bc-phone bc-row-wrap">
+                <FaPhoneAlt size={11} className="flex-shrink-0" />
+                <span>{phoneText}</span>
+              </div>
 
-              <button
-                type="button"
-                className={`bc-act-btn ${isSaved ? 'bc-act-btn--saved' : ''}`}
-                onClick={e => { e.stopPropagation(); setIsSaved(p => !p); }}
-              >
-                {isSaved ? <FaBookmark size={12} /> : <FaRegBookmark size={12} />}
-                Sauver
-              </button>
-
-              <button type="button" className="bc-act-btn" onClick={handleShare}>
-                <FaShare size={11} />
-                Partager
-              </button>
-
-              <button
-                type="button"
-                className="bc-act-btn bc-act-btn--report"
-                onClick={e => { e.stopPropagation(); setShowReportModal(true); }}
-                title="Signaler"
-              >
-                <FaFlag size={12} />
-              </button>
+              {showActions && (
+                <button
+                  type="button"
+                  className={`bc-follow-btn ${isFollowing ? 'bc-follow-btn--active' : ''}`}
+                  onClick={handleFollow}
+                  disabled={isFollowLoading}
+                >
+                  {isFollowing ? (
+                    <>
+                      <FaUserCheck size={11} />
+                      Suivi
+                    </>
+                  ) : (
+                    <>
+                      <FaUserPlus size={11} />
+                      Suivre
+                    </>
+                  )}
+                </button>
+              )}
             </div>
-          )}
+          </div>
 
         </div>
       </div>
-
-      {/* ── Toast copié ─────────────────────────────────── */}
-      {showShareTooltip && (
-        <div className="bc-share-tooltip">✓ Lien copié !</div>
-      )}
 
       {/* ── Modal confirmación eliminar ─────────────────── */}
       <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>

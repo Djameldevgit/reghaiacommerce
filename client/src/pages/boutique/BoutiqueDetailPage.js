@@ -46,14 +46,14 @@ const BoutiqueDetailPage = () => {
 
   return (
     <div className="boutique-detail-page" style={{ backgroundColor: '#f8f9fa' }}>
-      <Container className="mt-4">
+      <Container className="">
         {/* 🔥 PASAR LA BOUTIQUE AL HEADER */}
         <BoutiqueHeader boutique={currentBoutique} />
         
         <Row>
           {/* Sidebar - SOLO para el dueño */}
           {isOwner ? (
-            <Col lg={3} className="mb-4">
+            <Col lg={3} className="mb-2">
               {/* Aquí irían los elementos del sidebar para el dueño */}
             </Col>
           ) : null}

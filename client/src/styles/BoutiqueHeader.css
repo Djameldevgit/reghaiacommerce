@@ -391,7 +391,7 @@
    .bh-dot--active { width: 20px; background: #fff; }
    
    /* ═══════════════════════════════════════════════════════════
-      2 · BARRA DE MÉTRICAS
+      2 · BARRA DE MÉTRICAS (4 columnas de igual ancho)
       ═══════════════════════════════════════════════════════════ */
    .bh-bar {
      position: relative;
@@ -405,20 +405,24 @@
      max-width: 1200px;
      margin: 0 auto;
      padding: 10px var(--bh-gutter);
-     display: flex;
-     flex-wrap: wrap;
+     display: grid;
+     grid-template-columns: repeat(4, minmax(0, 1fr));
      align-items: center;
-     justify-content: space-between;
-     gap: 10px 16px;
+     gap: 8px;
    }
    
-   .bh-bar-metrics { display: flex; gap: 4px; min-width: 0; }
+   .bh-bar-metrics {
+     display: contents;
+   }
    
    .bh-metric {
+     width: 100%;
+     min-width: 0;
      display: inline-flex;
      align-items: center;
+     justify-content: center;
      gap: 7px;
-     padding: 8px 14px;
+     padding: 8px 10px;
      border: 0;
      border-radius: 12px;
      background: transparent;
@@ -437,7 +441,33 @@
    .bh-metric--liked .bh-metric-icon  { color: #e11d48; }
    .bh-metric--liked .bh-metric-value { color: #be123c; }
    
-   .bh-bar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+   .bh-bar-actions {
+     width: 100%;
+     min-width: 0;
+     display: flex;
+     align-items: center;
+     justify-content: center;
+   }
+   
+   .bh-bar .bh-plus-btn {
+     width: 100%;
+     max-width: 120px;
+     height: 40px;
+     padding: 0;
+     display: inline-grid;
+     place-items: center;
+     border-radius: 99px;
+     border: 0;
+     color: #fff;
+     text-decoration: none;
+     box-shadow: 0 4px 12px rgba(17, 24, 39, 0.16);
+     transition: filter 0.2s var(--bh-ease), transform 0.15s var(--bh-ease);
+   }
+   .bh-bar .bh-plus-btn:hover {
+     filter: brightness(1.08);
+     transform: translateY(-1px);
+     color: #fff;
+   }
    
    .bh-bar .bh-btn-publish {
      display: inline-flex;
@@ -478,21 +508,29 @@
      .bh-stat-pill  { padding: 0 12px; }
      .bh-btn-follow { padding: 0 14px; }
    
-     /* Barra: 3 métricas en columnas iguales, acciones debajo a ancho completo */
-     .bh-bar .bh-bar-inner { padding: 10px 16px; }
-     .bh-bar-metrics {
-       width: 100%;
-       display: grid;
-       grid-template-columns: repeat(3, 1fr);
-       gap: 2px;
+     /* Barra: 4 columnas de igual ancho en una misma fila */
+     .bh-bar .bh-bar-inner {
+       padding: 8px 10px;
+       grid-template-columns: repeat(4, minmax(0, 1fr));
+       gap: 4px;
      }
-     .bh-metric { flex-direction: column; gap: 2px; padding: 6px 2px; }
-     .bh-metric-value { font-size: 0.98rem; line-height: 1.1; }
-     .bh-metric-label { font-size: 0.7rem; }
+     .bh-metric {
+       flex-direction: column;
+       gap: 2px;
+       padding: 6px 2px;
+     }
+     .bh-metric-icon {
+       width: 16px;
+       height: 16px;
+     }
+     .bh-metric-value { font-size: 0.92rem; line-height: 1.1; }
+     .bh-metric-label { font-size: 0.68rem; }
    
-     .bh-bar-actions { width: 100%; justify-content: center; }
-     .bh-bar-actions > .dropdown:first-child { flex: 1; }
-     .bh-bar .bh-btn-publish { width: 100%; justify-content: center; }
+     .bh-bar .bh-plus-btn {
+       max-width: none;
+       height: 36px;
+       border-radius: 12px;
+     }
    }
    
    /* Pantallas muy estrechas (≤ 380px): se oculta solo el contador del botón Seguir */
@@ -612,5 +650,3 @@
      font-size: 0.65rem;
      font-weight: 700;
    }
-
-   

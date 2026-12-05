@@ -282,23 +282,10 @@ const BoutiqueProductsGrid = ({ boutique }) => {
 
   return (
     <Card className="border-0 shadow-sm rounded-4">
-      <Card.Body className="p-3 p-md-4">
+      <div className="p-3 p-md-4">
         {/* Cabecera del catálogo */}
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
-          <div className="d-flex align-items-center gap-2">
-            <span
-              className="d-inline-flex align-items-center justify-content-center rounded-3 text-white"
-              style={{ width: 36, height: 36, backgroundColor: themeColor }}
-            >
-              <CategoryIcon size={16} />
-            </span>
-            <div>
-              <h5 className="fw-bold mb-0">Catalogue produits</h5>
-              <span className="small text-muted">
-                {total} article{total > 1 ? 's' : ''} disponible{total > 1 ? 's' : ''}
-              </span>
-            </div>
-          </div>
+       
 
           <div className="d-flex align-items-center gap-2">
             <Button
@@ -404,7 +391,7 @@ const BoutiqueProductsGrid = ({ boutique }) => {
             <span className="ms-2 small text-muted">Chargement des produits...</span>
           </div>
         )}
-      </Card.Body>
+      </div>
     </Card>
   );
 };

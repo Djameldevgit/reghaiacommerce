@@ -1,12 +1,11 @@
-// src/pages/boutique/CreateBoutiqueProductPage.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useHistory, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FaStore, FaArrowLeft, FaCheckCircle, FaBox, FaTag, FaImage,
-  FaInfoCircle, FaTruck, FaClipboardList, FaCreditCard, FaStar,
-  FaTimes, FaBarcode, FaLayerGroup, FaPercent, FaHashtag,
+  FaStore,
+  FaArrowLeft,
+  FaCheckCircle,
+  FaTimes,
 } from 'react-icons/fa';
 
 import { getBoutique } from '../../redux/actions/boutiqueAction';
@@ -19,28 +18,26 @@ import { getCategoryTree } from '../../redux/actions/categoryAction';
 import BoutiqueCategoryDisplay from './BoutiqueCategoryDisplay';
 import ImagesStep from './ImagesStep';
 
-// ============================================================
-// ESTADOS DEL PRODUCTO
-// ============================================================
 const ETAT_OPTIONS = [
-  { value: 'neuf', label: 'Neuf', icon: '✨', color: '#10b981', description: 'Jamais utilisé, parfait état' },
-  { value: 'comme-neuf', label: 'Comme neuf', icon: '🌟', color: '#3b82f6', description: 'Très peu utilisé, impeccable' },
-  { value: 'bon-etat', label: 'Bon état', icon: '👍', color: '#f59e0b', description: 'Usure normale, fonctionne parfaitement' },
-  { value: 'correct', label: 'Correct', icon: '🆗', color: '#6b7280', description: "Signes d'usage, fonctionnel" },
+  { value: 'neuf', label: 'Neuf' },
+  { value: 'comme-neuf', label: 'Comme neuf' },
+  { value: 'bon-etat', label: 'Bon état' },
+  { value: 'correct', label: 'Correct' },
 ];
 
-// ============================================================
-// UNIDADES DE VENTA
-// ============================================================
 const UNITES = [
   'unité', 'kg', 'g', 'litre', 'ml', 'paquet', 'boîte', 'carton',
   'm', 'm²', 'm³', 'pièce', 'lot', 'palette',
 ];
 
-// ============================================================
-// TOTAL DE STEPS
-// ============================================================
-const TOTAL_STEPS = 4;
+const STEPS = [
+  { step: 1, label: 'Catégorie' },
+  { step: 2, label: 'Information' },
+  { step: 3, label: 'Spécificités' },
+  { step: 4, label: 'Photos' },
+];
+
+const TOTAL_STEPS = STEPS.length;
 
 const CreateBoutiqueProductPage = () => {
   const { boutiqueId, productId } = useParams();
@@ -49,7 +46,7 @@ const CreateBoutiqueProductPage = () => {
   const dispatch = useDispatch();
 
   const auth = useSelector((state) => state.auth);
-  const socket = useSelector((state) => state.socket); // ✅ FIX: socket faltaba
+  const socket = useSelector((state) => state.socket);
   const currentBoutique = useSelector((state) => state.boutique?.currentBoutique);
   const loading = useSelector((state) => state.boutique?.loading);
   const categoryTree = useSelector((state) => state.category?.categoryTree);
@@ -58,9 +55,6 @@ const CreateBoutiqueProductPage = () => {
   const isEdit = location.state?.isEdit === true || !!productId;
   const productToEdit = location.state?.productData || location.state?.postData || null;
 
-  // ============================================================
-  // ESTADOS
-  // ============================================================
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState({
     title: '',
@@ -81,36 +75,22 @@ const CreateBoutiqueProductPage = () => {
   const [specificData, setSpecificData] = useState({});
   const [images, setImages] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [alert, setAlert] = useState({ show: false, message: '', variant: 'info' });
+  const [alert, setAlert] = useState({ show: false, message: '', variant: 'warning' });
   const [dynamicFields, setDynamicFields] = useState([]);
   const [articleTypes, setArticleTypes] = useState([]);
-  const [formProgress, setFormProgress] = useState(0);
 
-  // ============================================================
-  // PROGRESO DEL FORMULARIO
-  // ============================================================
-  useEffect(() => {
-    let progress = 0;
-    if (formData.categorie && formData.subCategory) progress += 20;
-    if (formData.title && formData.description) progress += 20;
-    if (formData.price) progress += 20;
-    if (formData.etat) progress += 10;
-    if (formData.stock > 0) progress += 10;
-    if (images.length > 0) progress += 20;
-    setFormProgress(progress);
-  }, [formData, images]);
+  const showAlert = useCallback((message, variant = 'warning') => {
+    setAlert({ show: true, message, variant });
+    setTimeout(() => {
+      setAlert((prev) => ({ ...prev, show: false }));
+    }, 3500);
+  }, []);
 
-  // ============================================================
-  // CARGA INICIAL
-  // ============================================================
   useEffect(() => {
     if (boutiqueId) dispatch(getBoutique(boutiqueId));
     dispatch(getCategoryTree());
   }, [dispatch, boutiqueId]);
 
-  // ============================================================
-  // MODO EDICIÓN — CARGAR DATOS
-  // ============================================================
   useEffect(() => {
     if (isEdit && productToEdit) {
       setFormData({
@@ -118,9 +98,9 @@ const CreateBoutiqueProductPage = () => {
         description: productToEdit.description || '',
         price: productToEdit.price || '',
         oldPrice: productToEdit.oldPrice || '',
-        stock: productToEdit.stock || 1,
+        stock: productToEdit.stock ?? 1,
         unite: productToEdit.unite || 'unité',
-        minOrder: productToEdit.minOrder || 1,
+        minOrder: productToEdit.minOrder ?? 1,
         reference: productToEdit.reference || '',
         tags: Array.isArray(productToEdit.tags) ? productToEdit.tags : [],
         etat: productToEdit.etat || 'neuf',
@@ -131,7 +111,7 @@ const CreateBoutiqueProductPage = () => {
 
       setSpecificData(productToEdit.categorySpecificData || {});
 
-      if (productToEdit.images && productToEdit.images.length > 0) {
+      if (productToEdit.images?.length > 0) {
         setImages(
           productToEdit.images.map((img, index) => ({
             url: img.url || img,
@@ -145,10 +125,6 @@ const CreateBoutiqueProductPage = () => {
     }
   }, [isEdit, productToEdit]);
 
-  // ============================================================
-  // PRECARGA DE CATEGORÍA DESDE LA BOUTIQUE
-  // (ya no cargamos wilaya/teléfono: los hereda del backend)
-  // ============================================================
   useEffect(() => {
     if (currentBoutique && !isEdit && !formData.categorie) {
       setFormData((prev) => ({
@@ -158,33 +134,23 @@ const CreateBoutiqueProductPage = () => {
         articleType: currentBoutique.articleType || '',
       }));
     }
-  }, [currentBoutique, isEdit]);
+  }, [currentBoutique, isEdit, formData.categorie]);
 
-  // ============================================================
-  // CAMPOS DINÁMICOS
-  // ============================================================
   const loadDynamicFieldsForArticle = useCallback(
     (articleSlug) => {
-      if (!categoryTree || categoryTree.length === 0) return [];
-
-      const findArticleFields = (categories) => {
-        for (let cat of categories) {
-          if (cat.children) {
-            for (let sub of cat.children) {
-              if (sub.children) {
-                for (let article of sub.children) {
-                  if (article.slug === articleSlug || article.name === articleSlug) {
-                    return article.fields || [];
-                  }
-                }
-              }
+      if (!categoryTree?.length) return [];
+      for (const cat of categoryTree) {
+        if (!cat.children) continue;
+        for (const sub of cat.children) {
+          if (!sub.children) continue;
+          for (const article of sub.children) {
+            if (article.slug === articleSlug || article.name === articleSlug) {
+              return article.fields || [];
             }
           }
         }
-        return [];
-      };
-
-      return findArticleFields(categoryTree);
+      }
+      return [];
     },
     [categoryTree]
   );
@@ -192,39 +158,34 @@ const CreateBoutiqueProductPage = () => {
   useEffect(() => {
     if (formData.articleType) {
       setDynamicFields(loadDynamicFieldsForArticle(formData.articleType));
+    } else {
+      setDynamicFields([]);
     }
   }, [formData.articleType, loadDynamicFieldsForArticle]);
 
-  // ============================================================
-  // ARTICLE TYPES
-  // ============================================================
   useEffect(() => {
-    if (formData.subCategory && categoryTree) {
-      const findArticleTypes = () => {
-        for (let cat of categoryTree) {
-          if (cat.children) {
-            for (let sub of cat.children) {
-              if (sub.slug === formData.subCategory || sub.name === formData.subCategory) {
-                return (
-                  sub.children?.map((child) => ({
-                    value: child.slug,
-                    label: child.name,
-                    icon: child.icon,
-                  })) || []
-                );
-              }
-            }
-          }
-        }
-        return [];
-      };
-      setArticleTypes(findArticleTypes());
+    if (!formData.subCategory || !categoryTree) {
+      setArticleTypes([]);
+      return;
     }
+    for (const cat of categoryTree) {
+      if (!cat.children) continue;
+      for (const sub of cat.children) {
+        if (sub.slug === formData.subCategory || sub.name === formData.subCategory) {
+          setArticleTypes(
+            sub.children?.map((child) => ({
+              value: child.slug,
+              label: child.name,
+              icon: child.icon,
+            })) || []
+          );
+          return;
+        }
+      }
+    }
+    setArticleTypes([]);
   }, [formData.subCategory, categoryTree]);
 
-  // ============================================================
-  // HANDLERS
-  // ============================================================
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -235,7 +196,6 @@ const CreateBoutiqueProductPage = () => {
     setSpecificData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Tags: añadir / quitar
   const handleAddTag = () => {
     const tag = tagInput.trim().toLowerCase();
     if (!tag) return;
@@ -258,86 +218,60 @@ const CreateBoutiqueProductPage = () => {
     }));
   };
 
-  const handleStepChange = (newStep) => {
-    setCurrentStep(newStep);
-    window.scrollTo(0, 0);
+  const goToStep = (step) => {
+    setCurrentStep(step);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const showAlert = (message, variant = 'info') => {
-    setAlert({ show: true, message, variant });
-    setTimeout(
-      () => setAlert({ show: false, message: '', variant: 'info' }),
-      4000
-    );
-  };
-
-  // ============================================================
-  // VALIDACIÓN
-  // ============================================================
   const validateStep = () => {
-    switch (currentStep) {
-      case 1:
-        if (!formData.categorie) {
-          showAlert('Veuillez sélectionner une catégorie', 'warning');
-          return false;
-        }
-        if (!formData.subCategory) {
-          showAlert('Veuillez sélectionner une sous-catégorie', 'warning');
-          return false;
-        }
-        return true;
-      case 2:
-        if (!formData.title?.trim()) {
-          showAlert('Veuillez entrer un titre', 'warning');
-          return false;
-        }
-        if (!formData.description?.trim()) {
-          showAlert('Veuillez entrer une description', 'warning');
-          return false;
-        }
-        if (!formData.price || parseFloat(formData.price) <= 0) {
-          showAlert('Veuillez entrer un prix valide', 'warning');
-          return false;
-        }
-        return true;
-      case 3:
-        return true;
-      case 4:
-        if (images.length === 0) {
-          showAlert('Veuillez ajouter au moins une image', 'warning');
-          return false;
-        }
-        return true;
-      default:
-        return true;
+    if (currentStep === 1) {
+      if (!formData.categorie || !formData.subCategory) {
+        showAlert('Choisissez une catégorie et une sous-catégorie.');
+        return false;
+      }
     }
+    if (currentStep === 2) {
+      if (!formData.title.trim()) {
+        showAlert('Entrez un titre.');
+        return false;
+      }
+      if (!formData.description.trim()) {
+        showAlert('Entrez une description.');
+        return false;
+      }
+      if (!formData.price || parseFloat(formData.price) <= 0) {
+        showAlert('Entrez un prix supérieur à 0.');
+        return false;
+      }
+    }
+    if (currentStep === 4 && images.length === 0) {
+      showAlert('Ajoutez au moins une photo.');
+      return false;
+    }
+    return true;
   };
 
-  // ============================================================
-  // SUBMIT
-  // ============================================================
   const handleSubmit = async () => {
     if (!validateStep()) return;
 
     if (!auth?.token) {
-      showAlert('Veuillez vous reconnecter', 'danger');
+      showAlert('Session expirée, reconnectez-vous.', 'danger');
       return;
     }
 
     setIsSubmitting(true);
-
     try {
       const productContent = {
         title: formData.title.trim(),
         description: formData.description.trim(),
         price: parseFloat(formData.price) || 0,
         oldPrice: parseFloat(formData.oldPrice) || 0,
-        stock: parseInt(formData.stock) || 0,
+        stock: parseInt(formData.stock, 10) || 0,
         unite: formData.unite || 'unité',
-        minOrder: parseInt(formData.minOrder) || 1,
-        reference: formData.reference?.trim() || '',
-        tags: formData.tags || [],
-        etat: formData.etat || 'neuf',
+        minOrder: parseInt(formData.minOrder, 10) || 1,
+        reference: formData.reference.trim(),
+        tags: formData.tags,
+        etat: formData.etat,
         categorie: formData.categorie,
         subCategory: formData.subCategory,
         articleType: formData.articleType || '',
@@ -367,10 +301,10 @@ const CreateBoutiqueProductPage = () => {
         );
       }
 
-      setTimeout(() => history.push(`/boutique/${boutiqueId}`), 1500);
+      setTimeout(() => history.push(`/boutique/${boutiqueId}`), 1000);
     } catch (err) {
       showAlert(
-        err.response?.data?.message || err.message || "Erreur lors de l'opération",
+        err.response?.data?.message || err.message || 'Erreur lors de la sauvegarde.',
         'danger'
       );
     } finally {
@@ -378,423 +312,26 @@ const CreateBoutiqueProductPage = () => {
     }
   };
 
-  // ============================================================
-  // STEP INDICATOR
-  // ============================================================
-  const renderStepIndicator = () => (
-    <div className="mb-5">
-      <div className="d-flex justify-content-between">
-        {[
-          { step: 1, label: 'Catégorie', icon: <FaTag /> },
-          { step: 2, label: 'Détails', icon: <FaClipboardList /> },
-          { step: 3, label: 'Caractéristiques', icon: <FaInfoCircle /> },
-          { step: 4, label: 'Photos', icon: <FaImage /> },
-        ].map((item) => {
-          const isActive = currentStep === item.step;
-          const isCompleted = currentStep > item.step;
-          return (
-            <div
-              key={item.step}
-              className="text-center flex-fill"
-              onClick={() => isCompleted && handleStepChange(item.step)}
-              style={{ cursor: isCompleted ? 'pointer' : 'default' }}
-            >
-              <div
-                className={`mx-auto mb-2 d-flex align-items-center justify-content-center rounded-circle fw-bold ${
-                  isActive ? 'bg-primary text-white' : isCompleted ? 'bg-success text-white' : 'bg-light text-muted border'
-                }`}
-                style={{ width: '48px', height: '48px', transition: 'all .2s' }}
-              >
-                {isCompleted ? <FaCheckCircle /> : item.icon}
-              </div>
-              <small className={`d-block ${isActive ? 'fw-bold text-primary' : isCompleted ? 'text-success' : 'text-muted'}`}>
-                {item.label}
-              </small>
-            </div>
-          );
-        })}
-      </div>
-      <div className="progress mt-3" style={{ height: '6px', borderRadius: '3px' }}>
-        <div
-          className="progress-bar bg-primary"
-          role="progressbar"
-          style={{ width: `${formProgress}%` }}
-          aria-valuenow={formProgress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        />
-      </div>
-    </div>
-  );
-
-  // ============================================================
-  // STEP 1: CATEGORÍA
-  // ============================================================
-  const renderStep1Category = () => (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
-      <div className="text-center mb-4">
-        <h5 className="fw-bold">Choisissez la catégorie de votre produit</h5>
-        <p className="text-muted small mb-0">
-          La catégorie détermine où votre produit sera affiché
-        </p>
-      </div>
-
-      <BoutiqueCategoryDisplay
-        categoryData={{
-          categorie: formData.categorie,
-          subCategory: formData.subCategory,
-          articleType: formData.articleType,
-        }}
-        boutiqueInfo={currentBoutique}
-      />
-
-      {articleTypes.length > 0 && (
-        <div className="mt-4">
-          <label className="form-label fw-bold">
-            <FaStar className="me-2 text-warning" />
-            Type d'article
-          </label>
-          <div className="d-flex flex-wrap gap-2">
-            {articleTypes.map((type) => (
-              <button
-                key={type.value}
-                type="button"
-                className={`btn rounded-pill px-4 ${
-                  formData.articleType === type.value ? 'btn-primary' : 'btn-outline-secondary'
-                }`}
-                onClick={() => setFormData((prev) => ({ ...prev, articleType: type.value }))}
-              >
-                {type.icon && <span className="me-1">{type.icon}</span>}
-                {type.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </motion.div>
-  );
-
-  // ============================================================
-  // STEP 2: DÉTAILS DU PRODUIT
-  // ============================================================
-  const renderStep2Details = () => (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
-      <div className="text-center mb-4">
-        <h5 className="fw-bold">Détails du produit</h5>
-        <p className="text-muted small mb-0">Décrivez votre produit de manière précise</p>
-      </div>
-
-      {/* TITRE */}
-      <div className="mb-4">
-        <label className="form-label fw-bold">
-          <FaBox className="me-2 text-primary" />
-          Titre du produit *
-        </label>
-        <input
-          type="text"
-          name="title"
-          value={formData.title}
-          onChange={handleInputChange}
-          placeholder="Ex: iPhone 14 Pro Max 256GB"
-          className="form-control py-2"
-        />
-        <small className="text-muted">Un titre clair attire plus d'acheteurs</small>
-      </div>
-
-      {/* DESCRIPTION */}
-      <div className="mb-4">
-        <label className="form-label fw-bold">Description *</label>
-        <textarea
-          rows={6}
-          name="description"
-          value={formData.description}
-          onChange={handleInputChange}
-          placeholder="Décrivez votre produit en détail : caractéristiques, état, accessoires inclus..."
-          className="form-control py-2"
-        />
-      </div>
-
-      {/* PRICE + OLDPRICE + STOCK */}
-      <div className="row g-3 mb-4">
-        <div className="col-md-4">
-          <label className="form-label fw-bold">
-            <FaCreditCard className="me-2 text-success" />
-            Prix (DA) *
-          </label>
-          <input
-            type="number"
-            name="price"
-            value={formData.price}
-            onChange={handleInputChange}
-            placeholder="0"
-            min="0"
-            className="form-control py-2"
-          />
-        </div>
-        <div className="col-md-4">
-          <label className="form-label fw-bold">
-            <FaPercent className="me-2 text-danger" />
-            Ancien prix (DA)
-          </label>
-          <input
-            type="number"
-            name="oldPrice"
-            value={formData.oldPrice}
-            onChange={handleInputChange}
-            placeholder="Optionnel"
-            min="0"
-            className="form-control py-2"
-          />
-          <small className="text-muted">Pour afficher une promo</small>
-        </div>
-        <div className="col-md-4">
-          <label className="form-label fw-bold">
-            <FaTruck className="me-2 text-info" />
-            Stock *
-          </label>
-          <input
-            type="number"
-            name="stock"
-            value={formData.stock}
-            onChange={handleInputChange}
-            min="0"
-            className="form-control py-2"
-          />
-        </div>
-      </div>
-
-      {/* UNITE + MINORDER + REFERENCE */}
-      <div className="row g-3 mb-4">
-        <div className="col-md-4">
-          <label className="form-label fw-bold">
-            <FaClipboardList className="me-2 text-primary" />
-            Unité de vente
-          </label>
-          <select
-            name="unite"
-            value={formData.unite}
-            onChange={handleInputChange}
-            className="form-select py-2"
-          >
-            {UNITES.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="col-md-4">
-          <label className="form-label fw-bold">
-            <FaLayerGroup className="me-2 text-warning" />
-            Commande minimum
-          </label>
-          <input
-            type="number"
-            name="minOrder"
-            value={formData.minOrder}
-            onChange={handleInputChange}
-            min="1"
-            className="form-control py-2"
-          />
-          <small className="text-muted">Quantité min. à commander</small>
-        </div>
-        <div className="col-md-4">
-          <label className="form-label fw-bold">
-            <FaBarcode className="me-2 text-secondary" />
-            Référence
-          </label>
-          <input
-            type="text"
-            name="reference"
-            value={formData.reference}
-            onChange={handleInputChange}
-            placeholder="SKU / Code interne"
-            className="form-control py-2"
-          />
-        </div>
-      </div>
-
-      {/* TAGS */}
-      <div className="mb-4">
-        <label className="form-label fw-bold">
-          <FaHashtag className="me-2 text-info" />
-          Tags (mots-clés)
-        </label>
-        <div className="input-group">
-          <input
-            type="text"
-            value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleAddTag();
-              }
-            }}
-            placeholder="Ex: nike, running, promo..."
-            className="form-control py-2"
-          />
-          <button type="button" className="btn btn-outline-primary" onClick={handleAddTag}>
-            Ajouter
-          </button>
-        </div>
-        <small className="text-muted d-block mb-2">Appuyez sur Entrée ou cliquez sur Ajouter</small>
-        {formData.tags.length > 0 && (
-          <div className="d-flex flex-wrap gap-2">
-            {formData.tags.map((tag) => (
-              <span key={tag} className="badge bg-primary d-flex align-items-center gap-2 px-3 py-2">
-                #{tag}
-                <button
-                  type="button"
-                  className="btn btn-sm text-white p-0"
-                  onClick={() => handleRemoveTag(tag)}
-                  aria-label={`Supprimer ${tag}`}
-                >
-                  <FaTimes size={10} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* ETAT */}
-      <div className="mb-2">
-        <label className="form-label fw-bold">État du produit *</label>
-        <div className="row g-2">
-          {ETAT_OPTIONS.map((option) => (
-            <div key={option.value} className="col-md-6 col-lg-3">
-              <div
-                className="p-3 rounded-3 h-100"
-                onClick={() => setFormData((prev) => ({ ...prev, etat: option.value }))}
-                style={{
-                  border:
-                    formData.etat === option.value
-                      ? `2px solid ${option.color}`
-                      : '1px solid #e9ecef',
-                  backgroundColor:
-                    formData.etat === option.value ? `${option.color}10` : 'white',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                }}
-              >
-                <div className="d-flex align-items-start">
-                  <span style={{ fontSize: '1.5rem', marginRight: '10px' }}>
-                    {option.icon}
-                  </span>
-                  <div className="flex-grow-1">
-                    <div className="fw-bold" style={{ color: option.color }}>
-                      {option.label}
-                    </div>
-                    <small className="text-muted d-block">{option.description}</small>
-                  </div>
-                  {formData.etat === option.value && (
-                    <FaCheckCircle style={{ color: option.color }} />
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </motion.div>
-  );
-
-  // ============================================================
-  // STEP 3: CARACTÉRISTIQUES
-  // ============================================================
-  const renderStep3Specific = () => (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
-      <div className="text-center mb-4">
-        <h5 className="fw-bold">Caractéristiques spécifiques</h5>
-        <p className="text-muted small mb-0">Informations supplémentaires selon la catégorie</p>
-      </div>
-
-      {dynamicFields.length > 0 ? (
-        dynamicFields.map((field, index) => (
-          <div key={index} className="mb-4">
-            <label className="form-label fw-bold">{field.label}</label>
-            {field.type === 'select' ? (
-              <select
-                name={field.name}
-                value={specificData[field.name] || ''}
-                onChange={handleSpecificFieldChange}
-                className="form-select py-2"
-              >
-                <option value="">Sélectionnez...</option>
-                {field.options?.map((opt, i) => (
-                  <option key={i} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            ) : field.type === 'textarea' ? (
-              <textarea
-                rows={3}
-                name={field.name}
-                value={specificData[field.name] || ''}
-                onChange={handleSpecificFieldChange}
-                placeholder={field.placeholder || ''}
-                className="form-control"
-              />
-            ) : (
-              <input
-                type={field.type || 'text'}
-                name={field.name}
-                value={specificData[field.name] || ''}
-                onChange={handleSpecificFieldChange}
-                placeholder={field.placeholder || ''}
-                className="form-control"
-              />
-            )}
-            {field.description && (
-              <small className="text-muted">{field.description}</small>
-            )}
-          </div>
-        ))
-      ) : (
-        <div className="text-center py-5 text-muted">
-          <FaInfoCircle size={40} className="mb-3 opacity-50" />
-          <p className="mb-1">Aucune caractéristique spécifique pour cette catégorie</p>
-          <small>Vous pouvez passer à l'étape suivante</small>
-        </div>
-      )}
-    </motion.div>
-  );
-
-  // ============================================================
-  // STEP 4: PHOTOS
-  // ============================================================
-  const renderStep4Images = () => (
-    <ImagesStep
-      images={images}
-      setImages={setImages}
-      onComplete={handleSubmit}
-      onBack={() => handleStepChange(3)}
-      isEdit={isEdit}
-      isSubmitting={isSubmitting}
-    />
-  );
-
-  // ============================================================
-  // LOADING / ERROR
-  // ============================================================
   if (loading || categoryLoading) {
     return (
       <div className="container text-center py-5">
-        <span className="spinner-border text-primary" role="status" />
-        <p className="mt-3 text-muted">Chargement...</p>
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Chargement...</span>
+        </div>
       </div>
     );
   }
 
-  if (!currentBoutique && !loading) {
+  if (!currentBoutique) {
     return (
-      <div className="container py-5">
-        <div className="alert alert-danger">
-          <h5 className="alert-heading">Boutique non trouvée</h5>
-          <p>La boutique que vous recherchez n'existe pas.</p>
-          <button type="button" className="btn btn-danger" onClick={() => history.goBack()}>
+      <div className="container py-5" style={{ maxWidth: '640px' }}>
+        <div className="alert alert-danger" role="alert">
+          <h5 className="alert-heading">Boutique introuvable</h5>
+          <button
+            type="button"
+            className="btn btn-outline-danger btn-sm mt-2"
+            onClick={() => history.goBack()}
+          >
             Retour
           </button>
         </div>
@@ -802,134 +339,409 @@ const CreateBoutiqueProductPage = () => {
     );
   }
 
-  const stepContent = {
-    1: renderStep1Category(),
-    2: renderStep2Details(),
-    3: renderStep3Specific(),
-    4: renderStep4Images(),
-  };
+  const progressPercent = Math.round((currentStep / TOTAL_STEPS) * 100);
 
-  // ============================================================
-  // RENDER
-  // ============================================================
   return (
-    <div className="container py-4" style={{ maxWidth: '900px' }}>
-      {/* HEADER */}
-      <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
-        <div className="d-flex align-items-center">
+    <div className="container py-3 py-md-4" style={{ maxWidth: '820px' }}>
+      {/* ENCABEZADO SIMPLE */}
+      <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+        <div className="d-flex align-items-center gap-2 min-w-0">
           <button
             type="button"
-            className="btn btn-link p-0 me-3 text-dark"
+            className="btn btn-light btn-sm rounded-circle p-2 flex-shrink-0"
             onClick={() => history.goBack()}
             aria-label="Retour"
           >
-            <FaArrowLeft size={20} />
+            <FaArrowLeft />
           </button>
-          <div>
-            <h4 className="mb-1 fw-bold">
-              {isEdit ? (
-                <>
-                  <FaCheckCircle className="me-2 text-primary" />
-                  Modifier le produit
-                </>
-              ) : (
-                <>Ajouter un produit</>
-              )}
-            </h4>
-            <div className="d-flex align-items-center text-muted small">
-              <FaStore className="me-1" />
-              <span>{currentBoutique?.nom_boutique || 'Boutique'}</span>
-              <span className="badge bg-secondary ms-2">
-                {currentBoutique?.plan === 'gratuit' ? 'Plan Gratuit' : 'Plan Premium'}
+          <div className="min-w-0">
+            <h5 className="mb-0 fw-bold text-truncate">
+              {isEdit ? 'Modifier le produit' : 'Nouveau produit'}
+            </h5>
+            <div className="d-flex align-items-center gap-2 text-muted small text-truncate">
+              <FaStore className="flex-shrink-0" />
+              <span className="text-truncate">{currentBoutique.nom_boutique}</span>
+              <span className="badge text-bg-secondary">
+                {currentBoutique.plan === 'gratuit' ? 'Gratuit' : 'Premium'}
               </span>
             </div>
           </div>
         </div>
-        {formProgress === 100 && (
-          <span className="badge bg-success p-2">
-            <FaCheckCircle className="me-1" /> Formulaire complet
-          </span>
-        )}
+        <span className="badge text-bg-light text-dark border flex-shrink-0">
+          Étape {currentStep}/{TOTAL_STEPS}
+        </span>
       </div>
 
-      {/* ALERT */}
-      <AnimatePresence>
-        {alert.show && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="mb-4"
-          >
-            <div className={`alert alert-${alert.variant} alert-dismissible fade show`} role="alert">
-              {alert.message}
+      {/* BARRA DE PROGRESO */}
+      <div className="mb-4">
+        <div className="d-flex justify-content-between gap-1 mb-2">
+          {STEPS.map((item) => {
+            const active = currentStep === item.step;
+            const done = currentStep > item.step;
+            return (
               <button
+                key={item.step}
                 type="button"
-                className="btn-close"
-                onClick={() => setAlert({ ...alert, show: false })}
-                aria-label="Close"
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* STEP INDICATOR */}
-      {renderStepIndicator()}
-
-      {/* CONTENIDO DEL STEP */}
-      <div className="card border-0 shadow-sm">
-        <div className="card-body p-4">
-          <AnimatePresence mode="wait">{stepContent[currentStep]}</AnimatePresence>
+                onClick={() => done && goToStep(item.step)}
+                disabled={!done && !active}
+                className={`btn btn-sm flex-fill rounded-pill fw-semibold ${
+                  active
+                    ? 'btn-primary'
+                    : done
+                    ? 'btn-outline-success'
+                    : 'btn-light text-muted border-0'
+                }`}
+              >
+                {done && <FaCheckCircle className="me-1" size={12} />}
+                {item.step}. {item.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="progress" style={{ height: '5px' }}>
+          <div
+            className="progress-bar bg-primary"
+            role="progressbar"
+            style={{ width: `${progressPercent}%` }}
+            aria-valuenow={progressPercent}
+            aria-valuemin="0"
+            aria-valuemax="100"
+          />
         </div>
       </div>
 
-      {/* BOTONES */}
-      <div className="mt-4">
-        <div className="row g-2">
-          <div className="col-6">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-lg w-100 py-3 rounded-pill"
-              onClick={() => handleStepChange(currentStep - 1)}
-              disabled={currentStep === 1 || isSubmitting}
-            >
-              ← Retour
-            </button>
-          </div>
-          <div className="col-6">
-            {currentStep < TOTAL_STEPS ? (
-              <button
-                type="button"
-                className="btn btn-primary btn-lg w-100 py-3 rounded-pill"
-                onClick={() => {
-                  if (validateStep()) handleStepChange(currentStep + 1);
+      {/* ALERTA */}
+      {alert.show && (
+        <div className={`alert alert-${alert.variant} alert-dismissible fade show py-2`} role="alert">
+          <span className="small">{alert.message}</span>
+          <button
+            type="button"
+            className="btn-close btn-sm"
+            onClick={() => setAlert((prev) => ({ ...prev, show: false }))}
+            aria-label="Fermer"
+          />
+        </div>
+      )}
+
+      {/* CONTENIDO DEL PASO */}
+      <div className="card border-0 shadow-sm rounded-4">
+        <div className="card-body p-3 p-md-4">
+          {currentStep === 1 && (
+            <div>
+              <h6 className="fw-bold mb-3">Catégorie</h6>
+              <BoutiqueCategoryDisplay
+                categoryData={{
+                  categorie: formData.categorie,
+                  subCategory: formData.subCategory,
+                  articleType: formData.articleType,
                 }}
-              >
-                Suivant →
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={`btn btn-lg w-100 py-3 rounded-pill ${isEdit ? 'btn-warning' : 'btn-success'}`}
-                onClick={handleSubmit}
-                disabled={isSubmitting || images.length === 0}
-              >
-                {isSubmitting ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status" />
-                    {isEdit ? 'Mise à jour...' : 'Publication...'}
-                  </>
-                ) : (
-                  <>
-                    {isEdit ? 'Mettre à jour' : 'Publier dans la boutique'}
-                    <FaCheckCircle className="ms-2" />
-                  </>
+                boutiqueInfo={currentBoutique}
+              />
+
+              {articleTypes.length > 0 && (
+                <div className="mt-4">
+                  <label className="form-label fw-semibold">Type d'article</label>
+                  <div className="d-flex flex-wrap gap-2">
+                    {articleTypes.map((type) => (
+                      <button
+                        key={type.value}
+                        type="button"
+                        className={`btn btn-sm rounded-pill px-3 ${
+                          formData.articleType === type.value
+                            ? 'btn-primary'
+                            : 'btn-outline-secondary'
+                        }`}
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, articleType: type.value }))
+                        }
+                      >
+                        {type.icon && <span className="me-1">{type.icon}</span>}
+                        {type.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {currentStep === 2 && (
+            <div className="row g-3">
+              <div className="col-12">
+                <label className="form-label fw-semibold">Titre *</label>
+                <input
+                  type="text"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleInputChange}
+                  placeholder="Ex: iPhone 14 Pro Max 256 Go"
+                  className="form-control"
+                />
+              </div>
+
+              <div className="col-12">
+                <label className="form-label fw-semibold">Description *</label>
+                <textarea
+                  rows={4}
+                  name="description"
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  placeholder="Détails essentiels du produit..."
+                  className="form-control"
+                />
+              </div>
+
+              <div className="col-6 col-md-4">
+                <label className="form-label fw-semibold">Prix (DA) *</label>
+                <input
+                  type="number"
+                  name="price"
+                  value={formData.price}
+                  onChange={handleInputChange}
+                  min="0"
+                  placeholder="0"
+                  className="form-control"
+                />
+              </div>
+
+              <div className="col-6 col-md-4">
+                <label className="form-label fw-semibold">Ancien prix (DA)</label>
+                <input
+                  type="number"
+                  name="oldPrice"
+                  value={formData.oldPrice}
+                  onChange={handleInputChange}
+                  min="0"
+                  placeholder="Optionnel"
+                  className="form-control"
+                />
+              </div>
+
+              <div className="col-6 col-md-4">
+                <label className="form-label fw-semibold">Stock *</label>
+                <input
+                  type="number"
+                  name="stock"
+                  value={formData.stock}
+                  onChange={handleInputChange}
+                  min="0"
+                  className="form-control"
+                />
+              </div>
+
+              <div className="col-6 col-md-4">
+                <label className="form-label fw-semibold">Unité</label>
+                <select
+                  name="unite"
+                  value={formData.unite}
+                  onChange={handleInputChange}
+                  className="form-select"
+                >
+                  {UNITES.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="col-6 col-md-4">
+                <label className="form-label fw-semibold">Commande min.</label>
+                <input
+                  type="number"
+                  name="minOrder"
+                  value={formData.minOrder}
+                  onChange={handleInputChange}
+                  min="1"
+                  className="form-control"
+                />
+              </div>
+
+              <div className="col-6 col-md-4">
+                <label className="form-label fw-semibold">État *</label>
+                <select
+                  name="etat"
+                  value={formData.etat}
+                  onChange={handleInputChange}
+                  className="form-select"
+                >
+                  {ETAT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="col-12 col-md-5">
+                <label className="form-label fw-semibold">Référence / SKU</label>
+                <input
+                  type="text"
+                  name="reference"
+                  value={formData.reference}
+                  onChange={handleInputChange}
+                  placeholder="Optionnel"
+                  className="form-control"
+                />
+              </div>
+
+              <div className="col-12 col-md-7">
+                <label className="form-label fw-semibold">Tags</label>
+                <div className="input-group">
+                  <input
+                    type="text"
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddTag();
+                      }
+                    }}
+                    placeholder="Ajouter un mot-clé"
+                    className="form-control"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary"
+                    onClick={handleAddTag}
+                  >
+                    Ajouter
+                  </button>
+                </div>
+                {formData.tags.length > 0 && (
+                  <div className="d-flex flex-wrap gap-1 mt-2">
+                    {formData.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="badge text-bg-primary d-inline-flex align-items-center gap-1 px-2 py-1"
+                      >
+                        #{tag}
+                        <button
+                          type="button"
+                          className="btn btn-sm text-white p-0 border-0"
+                          onClick={() => handleRemoveTag(tag)}
+                          aria-label={`Supprimer ${tag}`}
+                        >
+                          <FaTimes size={10} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
                 )}
-              </button>
-            )}
-          </div>
+              </div>
+            </div>
+          )}
+
+          {currentStep === 3 && (
+            <div>
+              <h6 className="fw-bold mb-3">Spécificités</h6>
+              {dynamicFields.length > 0 ? (
+                <div className="row g-3">
+                  {dynamicFields.map((field, index) => (
+                    <div key={field.name || index} className="col-12 col-md-6">
+                      <label className="form-label fw-semibold">{field.label}</label>
+                      {field.type === 'select' ? (
+                        <select
+                          name={field.name}
+                          value={specificData[field.name] || ''}
+                          onChange={handleSpecificFieldChange}
+                          className="form-select"
+                        >
+                          <option value="">Choisir...</option>
+                          {field.options?.map((opt, i) => (
+                            <option key={i} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : field.type === 'textarea' ? (
+                        <textarea
+                          rows={3}
+                          name={field.name}
+                          value={specificData[field.name] || ''}
+                          onChange={handleSpecificFieldChange}
+                          placeholder={field.placeholder || ''}
+                          className="form-control"
+                        />
+                      ) : (
+                        <input
+                          type={field.type || 'text'}
+                          name={field.name}
+                          value={specificData[field.name] || ''}
+                          onChange={handleSpecificFieldChange}
+                          placeholder={field.placeholder || ''}
+                          className="form-control"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted mb-0 py-3">
+                  Aucun champ supplémentaire pour cette catégorie. Passez aux photos.
+                </p>
+              )}
+            </div>
+          )}
+
+          {currentStep === 4 && (
+            <ImagesStep
+              images={images}
+              setImages={setImages}
+              onComplete={handleSubmit}
+              onBack={() => goToStep(3)}
+              isEdit={isEdit}
+              isSubmitting={isSubmitting}
+            />
+          )}
         </div>
+      </div>
+
+      {/* NAVEGACIÓN INFERIOR */}
+      <div className="d-flex justify-content-between gap-2 mt-3">
+        <button
+          type="button"
+          className="btn btn-outline-secondary rounded-pill px-4"
+          onClick={() => goToStep(currentStep - 1)}
+          disabled={currentStep === 1 || isSubmitting}
+        >
+          Précédent
+        </button>
+
+        {currentStep < TOTAL_STEPS ? (
+          <button
+            type="button"
+            className="btn btn-primary rounded-pill px-4"
+            onClick={() => {
+              if (validateStep()) goToStep(currentStep + 1);
+            }}
+          >
+            Suivant
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`btn rounded-pill px-4 ${isEdit ? 'btn-warning' : 'btn-success'}`}
+            onClick={handleSubmit}
+            disabled={isSubmitting || images.length === 0}
+          >
+            {isSubmitting ? (
+              <>
+                <span
+                  className="spinner-border spinner-border-sm me-2"
+                  role="status"
+                  aria-hidden="true"
+                />
+                Envoi...
+              </>
+            ) : isEdit ? (
+              'Mettre à jour'
+            ) : (
+              'Publier le produit'
+            )}
+          </button>
+        )}
       </div>
     </div>
   );

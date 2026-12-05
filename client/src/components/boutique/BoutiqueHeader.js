@@ -11,8 +11,16 @@ import {
   FaChevronLeft, FaChevronRight, FaCamera, FaTrash,
   FaUpload, FaEllipsisV,
   FaEdit, FaChartLine, FaUserPlus, FaUserCheck,
-  FaArchive, FaFlag, FaUserFriends
+  FaArchive, FaFlag, FaUserFriends,
+ 
+FaShareAlt, 
+  
+  FaCommentDots, 
+  
+  FaInfoCircle, 
+
 } from 'react-icons/fa';
+ 
 import { 
   updateBoutiqueHeaderImages,  
   deleteBoutiqueHeaderImage, 
@@ -417,81 +425,138 @@ const BoutiqueHeader = ({ boutique }) => {
                   <Dropdown.Item onClick={() => handleShare('copy')}><FaLink /> Copier le lien</Dropdown.Item>
                 </Dropdown.Menu>
               </Dropdown>
-              {isOwner && (
-                <Dropdown>
-                  <Dropdown.Toggle as="button" className="bh-icon-btn"><FaEllipsisV size={14} /></Dropdown.Toggle>
-                  <Dropdown.Menu className="bh-dropdown" align="end">
-                    <Dropdown.Header><FaCamera /> Fond de l'image</Dropdown.Header>
-                    <Dropdown.Divider />
-                    <Dropdown.Item onClick={() => setShowImageModal(true)}><FaUpload /> Ajouter des images</Dropdown.Item>
-                    {headerImages.map((img, i) => (
-                      <Dropdown.Item key={i} onClick={() => confirmDelete(i)}>
-                        <img src={getImageUrl(img)} className="bh-thumb" alt="" />
-                        <span>Image {i + 1}</span>
-                        <FaTrash className="text-danger" />
-                      </Dropdown.Item>
-                    ))}
-                  </Dropdown.Menu>
-                </Dropdown>
-              )}
+              <Dropdown>
+  <Dropdown.Toggle as="button" className="bh-icon-btn">
+    <FaEllipsisV size={14} />
+  </Dropdown.Toggle>
+
+  <Dropdown.Menu className="bh-dropdown" align="end">
+    {isOwner ? (
+      <>
+        <Dropdown.Header>Gestion de la boutique</Dropdown.Header>
+        <Dropdown.Divider />
+        <Dropdown.Item onClick={handleEditBoutique}>
+          <FaEdit /> Modifier la boutique
+        </Dropdown.Item>
+        <Dropdown.Item  >
+          <FaBoxOpen /> Gérer les produits
+        </Dropdown.Item>
+        <Dropdown.Item  >
+         Mon abonnement
+        </Dropdown.Item>
+        <Dropdown.Item  >
+          <FaShareAlt /> Partager la boutique
+        </Dropdown.Item>
+        <Dropdown.Item  >
+          <FaLink /> Copier le lien
+        </Dropdown.Item>
+        <Dropdown.Divider />
+        <Dropdown.Item onClick={handleDeleteBoutique} className="text-danger">
+          <FaTrash /> Supprimer la boutique
+        </Dropdown.Item>
+      </>
+    ) : (
+      <>
+        <Dropdown.Header>Options</Dropdown.Header>
+        <Dropdown.Divider />
+        <Dropdown.Item  >
+          <FaCommentDots /> Contacter le vendeur
+        </Dropdown.Item>
+        <Dropdown.Item  >
+          <FaHeart /> Suivre la boutique
+        </Dropdown.Item>
+        <Dropdown.Item  >
+          <FaShareAlt /> Partager la boutique
+        </Dropdown.Item>
+        <Dropdown.Item  >
+          <FaLink /> Copier le lien
+        </Dropdown.Item>
+        <Dropdown.Item  >
+          <FaInfoCircle /> À propos de la boutique
+        </Dropdown.Item>
+        <Dropdown.Divider />
+        <Dropdown.Item   className="text-danger">
+          <FaFlag /> Signaler la boutique
+        </Dropdown.Item>
+      </>
+    )}
+  </Dropdown.Menu>
+</Dropdown>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Barra de métricas */}
+ 
       <div className="bh-bar">
-        <Container fluid className="bh-bar-inner">
-          <div className="bh-bar-metrics">
-            <button className="bh-metric bh-metric--btn" onClick={() => setShowViewsModal(true)}>
-              <FaEye size={15} className="bh-metric-icon" />
-              <span className="bh-metric-value">{fmt(views || 0)}</span>
-              <span className="bh-metric-label">vues</span>
-            </button>
-            <button className="bh-metric bh-metric--btn" onClick={() => setShowFollowersModal(true)}>
-              <FaUserFriends size={15} className="bh-metric-icon" />
-              <span className="bh-metric-value">{fmt(followersCount)}</span>
-              <span className="bh-metric-label">followers</span>
-            </button>
-            <button className={`bh-metric bh-metric--btn ${isLiked ? 'bh-metric--liked' : ''}`} onClick={() => setShowLikesModal(true)}>
-              {isLiked ? <FaHeart size={15} className="bh-metric-icon" /> : <FaRegHeart size={15} className="bh-metric-icon" />}
-              <span className="bh-metric-value">{fmt(likesCount)}</span>
-              <span className="bh-metric-label">{isLiked ? 'aimé' : "j'aime"}</span>
-            </button>
-          </div>
+  <Container fluid className="bh-bar-inner">
+    <div className="bh-bar-metrics">
+      {/* VUES */}
+      {isOwner || isAdmin ? (
+        <button type="button" className="bh-metric bh-metric--btn" onClick={() => setShowViewsModal(true)}>
+          <FaEye size={15} className="bh-metric-icon" />
+          <span className="bh-metric-value">{fmt(views || 0)}</span>
+          <span className="bh-metric-label">vues</span>
+        </button>
+      ) : (
+        <div className="bh-metric">
+          <FaEye size={15} className="bh-metric-icon" />
+          <span className="bh-metric-value">{fmt(views || 0)}</span>
+          <span className="bh-metric-label">vues</span>
+        </div>
+      )}
 
-          {(isOwner || isAdmin) ? (
-            <div className="bh-bar-actions">
-              <Dropdown>
-                <Dropdown.Toggle className="bh-btn-publish" style={{ backgroundColor: themeColor, borderColor: themeColor }}>
-                  <FaPlus size={13} className="me-1" /><span>Publier</span>
-                </Dropdown.Toggle>
-                <Dropdown.Menu className="bh-dropdown" align="end">
-                  <Dropdown.Item href={`/boutique/${_id}/products/new`}><FaFileAlt /> Produit standard</Dropdown.Item>
-                  <Dropdown.Item href={`/boutique/${_id}/products/new?type=promo`}><FaTags /> Promotion</Dropdown.Item>
-                  <Dropdown.Item href={`/boutique/${_id}/gallery/new`}><FaImages /> Album photo</Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown>
-              <Dropdown>
-                <Dropdown.Toggle as="button" className="bh-icon-btn bh-icon-btn--dark"><FaEllipsisV size={14} /></Dropdown.Toggle>
-                <Dropdown.Menu className="bh-dropdown" align="end">
-                  <Dropdown.Item onClick={handleEditBoutique}><FaEdit /> Modifier les infos</Dropdown.Item>
-                  <Dropdown.Item href={`/boutique/${_id}/dashboard`}><FaChartLine /> Tableau de bord</Dropdown.Item>
-                  <Dropdown.Item onClick={() => setShowStatusModal(true)}><FaArchive /> {isActive ? 'Désactiver' : 'Activer'}</Dropdown.Item>
-                  <Dropdown.Divider />
-                  <Dropdown.Item onClick={() => setShowDeleteBoutiqueModal(true)} className="text-danger"><FaTrash /> Supprimer</Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown>
-            </div>
-          ) : (
-            <div className="bh-bar-actions">
-              <Button variant="link" className="bh-report-btn" onClick={() => setShowReportModal(true)}>
-                <FaFlag size={16} /><span className="ms-2">Signaler</span>
-              </Button>
-            </div>
-          )}
-        </Container>
+      {/* FOLLOWERS */}
+      {isOwner || isAdmin ? (
+        <button type="button" className="bh-metric bh-metric--btn" onClick={() => setShowFollowersModal(true)}>
+          <FaUserFriends size={15} className="bh-metric-icon" />
+          <span className="bh-metric-value">{fmt(followersCount)}</span>
+          <span className="bh-metric-label">followers</span>
+        </button>
+      ) : (
+        <div className="bh-metric">
+          <FaUserFriends size={15} className="bh-metric-icon" />
+          <span className="bh-metric-value">{fmt(followersCount)}</span>
+          <span className="bh-metric-label">followers</span>
+        </div>
+      )}
+
+      {/* J'AIME / LIKES */}
+      {isOwner || isAdmin ? (
+        <button
+          type="button"
+          className={`bh-metric bh-metric--btn ${isLiked ? 'bh-metric--liked' : ''}`}
+          onClick={() => setShowLikesModal(true)}
+        >
+          {isLiked ? <FaHeart size={15} className="bh-metric-icon" /> : <FaRegHeart size={15} className="bh-metric-icon" />}
+          <span className="bh-metric-value">{fmt(likesCount)}</span>
+          <span className="bh-metric-label">{isLiked ? 'aimé' : "j'aime"}</span>
+        </button>
+      ) : (
+        <div className={`bh-metric ${isLiked ? 'bh-metric--liked' : ''}`}>
+          {isLiked ? <FaHeart size={15} className="bh-metric-icon" /> : <FaRegHeart size={15} className="bh-metric-icon" />}
+          <span className="bh-metric-value">{fmt(likesCount)}</span>
+          <span className="bh-metric-label">{isLiked ? 'aimé' : "j'aime"}</span>
+        </div>
+      )}
+    </div>
+
+    {/* BOTÓN PLUS (+) EN LA MISMA FILA A LA DERECHA */}
+    {(isOwner || isAdmin) && (
+      <div className="bh-bar-actions">
+        <a
+          href={`/boutique/${_id}/products/new`}
+          className="bh-plus-btn"
+          style={{ backgroundColor: themeColor }}
+          title="Ajouter un produit"
+        >
+          <FaPlus size={14} />
+        </a>
       </div>
+    )}
+  </Container>
+</div>
+ 
 
       {/* MODALES IMPORTADOS */}
       <ViewersModal

@@ -388,10 +388,10 @@ const BoutiqueProductsGrid = ({ boutique }) => {
                   lg={viewMode === 'grid' ? 4 : 12}
                 >
                   <BoutiqueProductCard
-                    product={product}
-                    boutique={boutique}
-                    viewMode={viewMode}
-                  />
+  post={product}
+  boutique={boutique}
+  viewMode={viewMode}
+/>
                 </Col>
               );
             })}

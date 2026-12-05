@@ -15,14 +15,14 @@ const NON_CART_CATEGORIES = ['immobilier', 'vehicules', 'vehicule', 'immobilier-
 
 const canUseCartForProduct = (post, boutique) => {
   if (!post) return false;
-  const boutiqueId = boutique?._id || post.boutique?._id || post.boutique;
+  const boutiqueId = boutique?._id || post?.boutique?._id || post?.boutique;
   if (!boutiqueId) return false;
-  if (post.allowCart === false) return false;
+  if (post?.allowCart === false) return false;
 
   const rawCategory =
-    post.categorie ||
-    post.category?.slug ||
-    post.category?.name ||
+    post?.categorie ||
+    post?.category?.slug ||
+    post?.category?.name ||
     boutique?.subCategory ||
     '';
 
@@ -50,27 +50,6 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
   const menuRef = useRef(null);
 
-  const currentUserId = auth?.user?._id;
-  const isBoutiqueOwner = currentUserId === boutique?.user?._id;
-  const isProductCreator = currentUserId === post.user?._id;
-  const isAdmin = auth?.user?.role === 'admin';
-  const canEdit = isBoutiqueOwner || isProductCreator || isAdmin;
-
-  const isLiked = post.likes?.includes(currentUserId) || false;
-  const likesCount = post.likes?.length || 0;
-  const mainColor = boutique?.couleur_theme || '#6366F1';
-  const isActive = post.isActive !== false;
-  const showCartIcon = canUseCartForProduct(post, boutique);
-  const outOfStock = typeof post.stock === 'number' && post.stock <= 0;
-
-  // Verificar si este producto ya está en el carrito del usuario
-  const cartItem = cart?.items?.find((item) => {
-    const itemProdId = typeof item.product === 'object' ? item.product?._id : item.product;
-    return (itemProdId || item.postId || item._id)?.toString() === post._id?.toString();
-  });
-  const isInCart = Boolean(cartItem);
-  const cartQty = cartItem?.quantity || 0;
-
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -81,6 +60,33 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  if (!post) return null;
+
+  const currentUserId = auth?.user?._id;
+  const boutiqueOwnerId = boutique?.user?._id || boutique?.user;
+  const productCreatorId = post?.user?._id || post?.user;
+
+  const isBoutiqueOwner = Boolean(currentUserId && boutiqueOwnerId && String(currentUserId) === String(boutiqueOwnerId));
+  const isProductCreator = Boolean(currentUserId && productCreatorId && String(currentUserId) === String(productCreatorId));
+  const isAdmin = auth?.user?.role === 'admin';
+  const canEdit = isBoutiqueOwner || isProductCreator || isAdmin;
+
+  const likesArray = Array.isArray(post?.likes) ? post.likes : [];
+  const isLiked = currentUserId ? likesArray.some((id) => String(id?._id || id) === String(currentUserId)) : false;
+  const likesCount = likesArray.length;
+  const mainColor = boutique?.couleur_theme || '#6366F1';
+  const isActive = post?.isActive !== false;
+  const showCartIcon = canUseCartForProduct(post, boutique);
+  const outOfStock = typeof post?.stock === 'number' && post.stock <= 0;
+
+  const cartItem = cart?.items?.find((item) => {
+    const itemProdId = typeof item?.product === 'object' ? item?.product?._id : item?.product;
+    const targetId = (itemProdId || item?.postId || item?._id)?.toString();
+    return Boolean(targetId && post?._id && targetId === post._id.toString());
+  });
+  const isInCart = Boolean(cartItem);
+  const cartQty = cartItem?.quantity || 0;
+
   const stopPropagation = (e) => {
     if (e) {
       e.stopPropagation();
@@ -90,13 +96,14 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
   const handleCardClick = (e) => {
     if (showMenu || showDeleteModal || showShareModal) return;
-    if (e.target.closest('button') || e.target.closest('a') || e.target.closest('.menu-button')) {
+    if (e.target.closest('button') || e.target.closest('a') || e.target.closest('.menu-button') || e.target.closest('.dropdown-menu')) {
       return;
     }
-    history.push(`/product/${post._id}`);
+    if (post?._id) {
+      history.push(`/product/${post._id}`);
+    }
   };
 
-  // 🛒 AGREGAR O SUMAR AL CARRITO DESDE EL ÍCONO EN LA IMAGEN
   const handleAddToCart = async (e) => {
     stopPropagation(e);
     if (isAddingCart || cart?.loading) return;
@@ -117,8 +124,8 @@ const BoutiqueProductCard = ({ post, boutique }) => {
       return;
     }
 
-    const stepQty = isInCart ? 1 : (post.minOrder || 1);
-    if (typeof post.stock === 'number' && cartQty + stepQty > post.stock) {
+    const stepQty = isInCart ? 1 : (post?.minOrder || 1);
+    if (typeof post?.stock === 'number' && cartQty + stepQty > post.stock) {
       dispatch({
         type: GLOBALTYPES.ALERT,
         payload: { error: `Stock maximum atteint (${post.stock})` }
@@ -153,7 +160,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
   const handleEdit = (e) => {
     stopPropagation(e);
     setShowMenu(false);
-    const editUrl = `/boutique/${boutique?._id}/products/edit/${post._id}`;
+    const editUrl = `/boutique/${boutique?._id}/products/edit/${post?._id}`;
     history.push({
       pathname: editUrl,
       state: {
@@ -180,7 +187,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     try {
       await dispatch(deleteBoutiqueProduct({
         boutiqueId: boutique?._id,
-        productId: post._id,
+        productId: post?._id,
         auth
       }));
       setShowDeleteModal(false);
@@ -192,7 +199,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     } catch (error) {
       dispatch({
         type: GLOBALTYPES.ALERT,
-        payload: { error: error.response?.data?.message || 'Erreur lors de la suppression' }
+        payload: { error: error?.response?.data?.message || 'Erreur lors de la suppression' }
       });
     } finally {
       setIsDeleting(false);
@@ -214,18 +221,18 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     try {
       await dispatch(updateBoutiqueProduct({
         boutiqueId: boutique?._id,
-        productId: post._id,
-        productData: { isActive: !post.isActive },
+        productId: post?._id,
+        productData: { isActive: !post?.isActive },
         auth
       }));
       dispatch({
         type: GLOBALTYPES.ALERT,
-        payload: { success: post.isActive ? '📦 Produit désactivé' : '📦 Produit activé' }
+        payload: { success: post?.isActive ? '📦 Produit désactivé' : '📦 Produit activé' }
       });
     } catch (error) {
       dispatch({
         type: GLOBALTYPES.ALERT,
-        payload: { error: error.response?.data?.message || 'Erreur lors de la modification' }
+        payload: { error: error?.response?.data?.message || 'Erreur lors de la modification' }
       });
     }
   };
@@ -235,7 +242,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     if (isLiking) return;
     setIsLiking(true);
     try {
-      console.log(`${isLiked ? 'Unlike' : 'Like'} producto:`, post._id);
+      console.log(`${isLiked ? 'Unlike' : 'Like'} producto:`, post?._id);
     } finally {
       setIsLiking(false);
     }
@@ -246,7 +253,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     setShowShareModal(true);
   };
 
-  const getShareUrl = () => `${window.location.origin}/product/${post._id}`;
+  const getShareUrl = () => `${window.location.origin}/product/${post?._id || ''}`;
 
   const copyLink = async (e) => {
     stopPropagation(e);
@@ -265,9 +272,9 @@ const BoutiqueProductCard = ({ post, boutique }) => {
   };
 
   const getImage = () => {
-    if (post.images && post.images.length > 0) {
+    if (Array.isArray(post?.images) && post.images.length > 0) {
       const firstImage = post.images[0];
-      return firstImage.url || firstImage;
+      return firstImage?.url || firstImage;
     }
     return null;
   };
@@ -312,10 +319,9 @@ const BoutiqueProductCard = ({ post, boutique }) => {
   };
 
   const imageUrl = getImage();
-  const scoreStars = getScoreStars(post.score);
+  const scoreStars = getScoreStars(post?.score);
   const shareUrl = getShareUrl();
 
-  // Color del ícono de carrito según estado: agotado, ya en carrito, o disponible
   const getCartButtonStyle = () => {
     if (outOfStock || !isActive) {
       return {
@@ -326,13 +332,13 @@ const BoutiqueProductCard = ({ post, boutique }) => {
     }
     if (isInCart) {
       return {
-        backgroundColor: '#198754', // Verde: ya está en el carrito
+        backgroundColor: '#198754',
         color: '#fff',
         border: '2px solid #fff'
       };
     }
     return {
-      backgroundColor: '#ffffff', // Limpio sobre la foto; ícono con color de tienda
+      backgroundColor: '#ffffff',
       color: mainColor,
       border: '2px solid rgba(255,255,255,0.9)'
     };
@@ -354,56 +360,74 @@ const BoutiqueProductCard = ({ post, boutique }) => {
           cursor: 'pointer',
           transition: 'all 0.3s ease',
           borderRadius: '16px',
-          overflow: 'hidden',
           boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-          position: 'relative'
+          position: 'relative',
+          zIndex: showMenu ? 20 : 1
         }}
       >
-        <div className="position-relative" style={{ height: '200px', overflow: 'hidden' }}>
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={post.title}
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                transition: 'transform 0.3s ease'
-              }}
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = '/uploads/placeholder.jpg';
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width: '100%',
-                height: '100%',
-                backgroundColor: `${mainColor}20`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <FaStore size={48} color={mainColor} />
-            </div>
-          )}
-
-          {/* Estado */}
-          <span
-            className="badge position-absolute top-0 start-0 m-2"
+        <div
+          className="position-relative"
+          style={{
+            height: '200px',
+            borderTopLeftRadius: '16px',
+            borderTopRightRadius: '16px'
+          }}
+        >
+          <div
+            className="w-100 h-100"
             style={{
-              backgroundColor: getEtatColor(post.etat),
-              padding: '0.3rem 0.75rem',
-              borderRadius: '20px',
-              fontSize: '0.7rem',
-              fontWeight: '500',
-              zIndex: 2
+              overflow: 'hidden',
+              borderTopLeftRadius: '16px',
+              borderTopRightRadius: '16px'
             }}
           >
-            {getEtatLabel(post.etat)}
-          </span>
+            {imageUrl ? (
+              <img
+                src={imageUrl}
+                alt={post?.title || 'Produit'}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  transition: 'transform 0.3s ease'
+                }}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/uploads/placeholder.jpg';
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  backgroundColor: `${mainColor}20`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <FaStore size={48} color={mainColor} />
+              </div>
+            )}
+          </div>
+
+          {/* Estado */}
+          {post?.etat && (
+            <span
+              className="badge position-absolute top-0 start-0 m-2"
+              style={{
+                backgroundColor: getEtatColor(post.etat),
+                padding: '0.3rem 0.75rem',
+                borderRadius: '20px',
+                fontSize: '0.7rem',
+                fontWeight: '500',
+                zIndex: 2
+              }}
+            >
+              {getEtatLabel(post.etat)}
+            </span>
+          )}
 
           {/* Estrellas de score */}
           {scoreStars && (
@@ -420,7 +444,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
             </div>
           )}
 
-          {/* 🛒 ÍCONO FLOTANTE DE CARRITO DENTRO DE LA IMAGEN (ABAJO A LA IZQUIERDA) */}
+          {/* ÍCONO FLOTANTE DE CARRITO */}
           {showCartIcon && (
             <button
               type="button"
@@ -457,7 +481,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
             </button>
           )}
 
-          {/* Precio (ABAJO A LA DERECHA) */}
+          {/* Precio */}
           <span
             className="badge position-absolute bottom-0 end-0 m-2"
             style={{
@@ -470,10 +494,10 @@ const BoutiqueProductCard = ({ post, boutique }) => {
               boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
             }}
           >
-            {formatPrice(post.price)}
+            {formatPrice(post?.price)}
           </span>
 
-          {/* MENÚ DE TRES PUNTOS (BOOTSTRAP 5) */}
+          {/* MENÚ DE TRES PUNTOS CENTRADO EN LA TARJETA (BOOTSTRAP 5) */}
           {canEdit && (
             <div
               ref={menuRef}
@@ -484,6 +508,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
                 type="button"
                 className="menu-button btn btn-dark rounded-circle p-0 d-flex align-items-center justify-content-center"
                 title="Options du produit"
+                aria-expanded={showMenu}
                 onClick={(e) => {
                   stopPropagation(e);
                   setShowMenu((prev) => !prev);
@@ -502,12 +527,16 @@ const BoutiqueProductCard = ({ post, boutique }) => {
                 <ul
                   className="dropdown-menu show shadow border-0 py-2"
                   style={{
-                    position: 'absolute',
-                    top: '40px',
-                    right: '0',
-                    minWidth: '180px',
+                    position: 'fixed',
+                    top: '50%',
+                    left: '50%',
+                    right: 'auto',
+                    bottom: 'auto',
+                    transform: 'translate(-50%, -50%)',
+                    minWidth: '190px',
+                    maxWidth: '90vw',
                     borderRadius: '12px',
-                    zIndex: 1000
+                    zIndex: 1060
                   }}
                 >
                   <li>
@@ -558,7 +587,9 @@ const BoutiqueProductCard = ({ post, boutique }) => {
               opacity: 0,
               transition: 'opacity 0.25s ease',
               zIndex: 5,
-              pointerEvents: 'none'
+              pointerEvents: 'none',
+              borderTopLeftRadius: '16px',
+              borderTopRightRadius: '16px'
             }}
           >
             <button
@@ -592,10 +623,10 @@ const BoutiqueProductCard = ({ post, boutique }) => {
 
         <div className="card-body d-flex flex-column p-3">
           <h6 className="fw-bold mb-2" style={{ fontSize: '1rem', lineHeight: '1.3' }}>
-            {post.title}
+            {post?.title}
           </h6>
 
-          {post.description && (
+          {post?.description && (
             <p className="text-muted small mb-2" style={{ fontSize: '0.8rem', lineHeight: '1.4' }}>
               {post.description.length > 100
                 ? `${post.description.substring(0, 100)}...`
@@ -604,9 +635,9 @@ const BoutiqueProductCard = ({ post, boutique }) => {
           )}
 
           <div className="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
-            <div className="d-flex align-items-center text-muted small" title={`${post.views || 0} vues`}>
+            <div className="d-flex align-items-center text-muted small" title={`${post?.views || 0} vues`}>
               <FaEye size={12} className="me-1" />
-              <span>{post.views || 0}</span>
+              <span>{post?.views || 0}</span>
             </div>
 
             <div className="d-flex align-items-center text-muted small" title={`${likesCount} likes`}>
@@ -617,19 +648,21 @@ const BoutiqueProductCard = ({ post, boutique }) => {
             <div className="d-flex align-items-center text-muted small" title="Date de publication">
               <FaClock size={12} className="me-1" />
               <span>
-                {new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+                {post?.createdAt
+                  ? new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+                  : ''}
               </span>
             </div>
           </div>
 
-          {post.wilaya && (
+          {post?.wilaya && (
             <div className="d-flex align-items-center text-muted small mt-2">
               <FaMapMarkerAlt size={10} className="me-1 text-danger" />
-              <span>{post.wilaya}{post.commune ? `, ${post.commune}` : ''}</span>
+              <span>{post.wilaya}{post?.commune ? `, ${post.commune}` : ''}</span>
             </div>
           )}
 
-          {(post.categorie || post.subCategory) && (
+          {(post?.categorie || post?.subCategory) && (
             <div className="mt-2">
               <span
                 style={{
@@ -644,7 +677,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
               >
                 <FaTag size={10} className="me-1" />
                 {post.categorie}
-                {post.subCategory && ` / ${post.subCategory}`}
+                {post?.subCategory && ` / ${post.subCategory}`}
               </span>
             </div>
           )}
@@ -674,7 +707,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
                   />
                 </div>
                 <div className="modal-body">
-                  <p>Êtes-vous sûr de vouloir supprimer le produit <strong>{post.title}</strong> ?</p>
+                  <p>Êtes-vous sûr de vouloir supprimer le produit <strong>{post?.title}</strong> ?</p>
                   <p className="text-danger small mb-0">Cette action est irréversible.</p>
                 </div>
                 <div className="modal-footer">
@@ -732,7 +765,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
                       style={{ width: '50px', height: '50px' }}
                       onClick={(e) => {
                         stopPropagation(e);
-                        window.open(`https://wa.me/?text=${encodeURIComponent(`${post.title} - ${shareUrl}`)}`, '_blank', 'noopener,noreferrer');
+                        window.open(`https://wa.me/?text=${encodeURIComponent(`${post?.title || ''} - ${shareUrl}`)}`, '_blank', 'noopener,noreferrer');
                       }}
                     >
                       <FaWhatsapp size={24} />
@@ -754,7 +787,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
                       style={{ width: '50px', height: '50px' }}
                       onClick={(e) => {
                         stopPropagation(e);
-                        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`, '_blank', 'noopener,noreferrer');
+                        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post?.title || '')}&url=${encodeURIComponent(shareUrl)}`, '_blank', 'noopener,noreferrer');
                       }}
                     >
                       <FaTwitter size={24} />
@@ -791,7 +824,7 @@ const BoutiqueProductCard = ({ post, boutique }) => {
         }
         .action-button:hover {
           transform: scale(1.1);
-        }
+        }s
       `}</style>
     </>
   );

@@ -2,8 +2,8 @@ import { GLOBALTYPES } from './globalTypes';
 import axios from 'axios';
 import { postDataAPI, getDataAPI, patchDataAPI, deleteDataAPI } from '../../utils/fetchData';
 import { imageUpload2 } from '../../utils/imageUpload2';
-import { createNotify } from './notifyAction'; // ✅ Importar createNotify
- 
+import { createNotify } from './notifyAction';
+
 export const BOUTIQUE_TYPES = {
   // Basic CRUD
   CREATE_BOUTIQUE: 'CREATE_BOUTIQUE',
@@ -11,21 +11,21 @@ export const BOUTIQUE_TYPES = {
   GET_BOUTIQUE: 'GET_BOUTIQUE',
   UPDATE_BOUTIQUE: 'UPDATE_BOUTIQUE',
   DELETE_BOUTIQUE: 'DELETE_BOUTIQUE',
-  INCREMENT_BOUTIQUE_VIEW:'INCREMENT_BOUTIQUE_VIEW',
+  INCREMENT_BOUTIQUE_VIEW: 'INCREMENT_BOUTIQUE_VIEW',
   GET_BOUTIQUES_BY_CATEGORY: 'GET_BOUTIQUES_BY_CATEGORY',
   GET_BOUTIQUES_FOR_HOME: 'GET_BOUTIQUES_FOR_HOME',
   // User specific
   GET_USER_BOUTIQUES: 'GET_USER_BOUTIQUES',
   GET_BOUTIQUE_BY_DOMAIN: 'GET_BOUTIQUE_BY_DOMAIN',
-  
+
   UPDATE_BOUTIQUE_HEADER_IMAGES: 'UPDATE_BOUTIQUE_HEADER_IMAGES',
-  DELETE_BOUTIQUE_HEADER_IMAGE: 'DELETE_BOUTIQUE_HEADER_IMAGE', 
+  DELETE_BOUTIQUE_HEADER_IMAGE: 'DELETE_BOUTIQUE_HEADER_IMAGE',
 
   UPDATE_BOUTIQUE_STATUS: 'UPDATE_BOUTIQUE_STATUS',
-  
+
   // Stats
   GET_BOUTIQUE_STATS: 'GET_BOUTIQUE_STATS',
-  
+
   // Loading states
   LOADING_BOUTIQUE: 'LOADING_BOUTIQUE',
   LOADING_BOUTIQUES_BY_CATEGORY: 'LOADING_BOUTIQUES_BY_CATEGORY',
@@ -36,10 +36,10 @@ export const BOUTIQUE_TYPES = {
   UNLIKE_BOUTIQUE: 'UNLIKE_BOUTIQUE',
   GET_BOUTIQUE_FOLLOWERS: 'GET_BOUTIQUE_FOLLOWERS',
   GET_BOUTIQUE_LIKES: 'GET_BOUTIQUE_LIKES',
-  
-  GET_ADMIN_BOUTIQUES: 'GET_ADMIN_BOUTIQUES',            
+
+  GET_ADMIN_BOUTIQUES: 'GET_ADMIN_BOUTIQUES',
   GET_ADMIN_BOUTIQUES_PENDIENTES: 'GET_ADMIN_BOUTIQUES_PENDIENTES',
-  
+
   // Nuevos para admin
   APPROVE_BOUTIQUE: 'APPROVE_BOUTIQUE',
   REJECT_BOUTIQUE: 'REJECT_BOUTIQUE',
@@ -48,125 +48,129 @@ export const BOUTIQUE_TYPES = {
   LOADING_ADMIN_BOUTIQUES: 'LOADING_ADMIN_BOUTIQUES'
 };
 
+// Helper para resolver imágenes (logo o fondo) igual que el logo
+const resolveImageList = async (imgList = [], fallbackList = []) => {
+  if (!Array.isArray(imgList) || imgList.length === 0) {
+    return Array.isArray(fallbackList) ? fallbackList : [];
+  }
+
+  const newImages = imgList.filter(img => !img.isExisting && img.url?.startsWith('blob:'));
+  const existingImages = imgList.filter(img => img.isExisting && img.url);
+
+  if (newImages.length > 0) {
+    const uploaded = await imageUpload2(newImages);
+    return [...existingImages, ...uploaded];
+  }
+
+  return existingImages;
+};
+
 // ============ CREATE BOUTIQUE CON NOTIFICACIÓN ============
-export const createBoutique = ({ 
-  boutiqueData, 
-  images, 
+export const createBoutique = ({
+  boutiqueData,
+  images = [],
+  headerImages = [],
   auth,
-  socket  // ✅ Añadir socket
+  socket
 }) => async (dispatch) => {
   console.time('⏱️ createBoutique action time');
-  
+
   try {
     console.log('🟡 createBoutique action iniciada');
-    dispatch({ type: GLOBALTYPES.ALERT, payload: {loading: true} });
-    
-    let finalImages = [];
-    
-    const newImages = images.filter(img => !img.isExisting && img.url?.startsWith('blob:'));
-    const existingImages = images.filter(img => img.isExisting);
-    
-    if (newImages.length > 0) {
-      console.log(`📤 Subiendo ${newImages.length} imagen(es) a Cloudinary...`);
-      const uploaded = await imageUpload2(newImages);
-      finalImages = [...existingImages, ...uploaded];
-    } else {
-      finalImages = existingImages;
-    }
-    
+    dispatch({ type: GLOBALTYPES.ALERT, payload: { loading: true } });
+
+    const finalImages = await resolveImageList(images, boutiqueData?.images || []);
+    const finalHeaderImages = await resolveImageList(headerImages, boutiqueData?.header_images || []);
+
     const boutiqueToSend = {
       ...boutiqueData,
-      images: finalImages
+      images: finalImages,
+      header_images: finalHeaderImages
     };
 
     console.log('📦 Enviando al API:', {
       nom_boutique: boutiqueToSend.nom_boutique,
-      imagesCount: boutiqueToSend.images.length
+      imagesCount: boutiqueToSend.images.length,
+      headerImagesCount: boutiqueToSend.header_images.length
     });
 
     const res = await postDataAPI('boutique', boutiqueToSend, auth.token);
-    
-    dispatch({ 
-      type: BOUTIQUE_TYPES.CREATE_BOUTIQUE, 
+
+    dispatch({
+      type: BOUTIQUE_TYPES.CREATE_BOUTIQUE,
       payload: res.data.boutique
     });
 
-    // ✅ Notificar al admin sobre nueva boutique pendiente
     const boutique = res.data.boutique;
     const msg = {
       id: auth.user._id,
       text: '🏪 Une nouvelle boutique a été créée et attend votre approbation',
-      recipients: [], // Se enviará a todos los admins (backend)
+      recipients: [],
       url: `/admin/boutiques/pendientes`,
       content: boutique.nom_boutique,
-      image: boutique.images?.[0]?.url,
+      image: boutique.images?.[0]?.url || boutique.header_images?.[0]?.url,
       type: 'boutique'
     };
-    
+
     dispatch(createNotify({ msg, auth, socket }));
 
-    dispatch({ 
-      type: GLOBALTYPES.ALERT, 
+    dispatch({
+      type: GLOBALTYPES.ALERT,
       payload: { success: res.data.message }
     });
 
     return res.data;
-
   } catch (err) {
     console.error('❌ Error:', err);
     dispatch({
       type: GLOBALTYPES.ALERT,
-      payload: {error: err.response?.data?.message || err.message}
+      payload: { error: err.response?.data?.message || err.message }
     });
     throw err;
   } finally {
-    dispatch({ type: GLOBALTYPES.ALERT, payload: {loading: false} });
+    dispatch({ type: GLOBALTYPES.ALERT, payload: { loading: false } });
     console.timeEnd('⏱️ createBoutique action time');
   }
 };
 
 // ============ UPDATE BOUTIQUE CON NOTIFICACIÓN ============
-export const updateBoutique = ({ 
-  boutiqueId, 
-  boutiqueData, 
-  images, 
+export const updateBoutique = ({
+  boutiqueId,
+  boutiqueData,
+  images = [],
+  headerImages = [],
   auth,
-  socket  // ✅ Añadir socket
+  socket
 }) => async (dispatch) => {
   console.time('⏱️ updateBoutique action time');
-  
+
   try {
     console.log('🟡 updateBoutique action iniciada', { boutiqueId });
-    dispatch({ type: GLOBALTYPES.ALERT, payload: {loading: true} });
-    
-    let finalImages = [];
-    
-    if (images && images.length > 0) {
-      const newImages = images.filter(img => !img.isExisting && img.url?.startsWith('blob:'));
-      const existingImages = images.filter(img => img.isExisting);
-      
-      if (newImages.length > 0) {
-        console.log(`📤 Subiendo ${newImages.length} imagen(es) nuevas a Cloudinary...`);
-        const uploaded = await imageUpload2(newImages);
-        finalImages = [...existingImages, ...uploaded];
-      } else {
-        finalImages = existingImages;
-      }
-    }
-    
+    dispatch({ type: GLOBALTYPES.ALERT, payload: { loading: true } });
+
+    const finalImages =
+      images && images.length > 0
+        ? await resolveImageList(images, boutiqueData?.images || [])
+        : boutiqueData?.images || [];
+
+    const finalHeaderImages =
+      headerImages && headerImages.length > 0
+        ? await resolveImageList(headerImages, boutiqueData?.header_images || [])
+        : boutiqueData?.header_images || [];
+
     const boutiqueToSend = {
       ...boutiqueData,
-      images: finalImages.length > 0 ? finalImages : boutiqueData.images || []
+      images: finalImages,
+      header_images: finalHeaderImages
     };
 
     const res = await patchDataAPI(`boutique/${boutiqueId}`, boutiqueToSend, auth.token);
-    
-    dispatch({ 
-      type: BOUTIQUE_TYPES.UPDATE_BOUTIQUE, 
+
+    dispatch({
+      type: BOUTIQUE_TYPES.UPDATE_BOUTIQUE,
       payload: res.data.boutique || res.data
     });
 
-    // ✅ Notificar al dueño sobre actualización de su boutique
     const boutique = res.data.boutique || res.data;
     const msg = {
       id: auth.user._id,
@@ -174,28 +178,27 @@ export const updateBoutique = ({
       recipients: [boutique.user?._id || boutique.proprietaire?._id],
       url: `/boutique/${boutique._id}`,
       content: boutique.nom_boutique,
-      image: boutique.images?.[0]?.url,
+      image: boutique.images?.[0]?.url || boutique.header_images?.[0]?.url,
       type: 'boutique'
     };
-    
+
     dispatch(createNotify({ msg, auth, socket }));
 
-    dispatch({ 
-      type: GLOBALTYPES.ALERT, 
+    dispatch({
+      type: GLOBALTYPES.ALERT,
       payload: { success: res.data.message || 'Boutique mise à jour avec succès!' }
     });
 
     return res.data;
-
   } catch (err) {
     console.error('❌ Error en updateBoutique:', err);
     dispatch({
       type: GLOBALTYPES.ALERT,
-      payload: {error: err.response?.data?.message || err.message}
+      payload: { error: err.response?.data?.message || err.message }
     });
     throw err;
   } finally {
-    dispatch({ type: GLOBALTYPES.ALERT, payload: {loading: false} });
+    dispatch({ type: GLOBALTYPES.ALERT, payload: { loading: false } });
     console.timeEnd('⏱️ updateBoutique action time');
   }
 };

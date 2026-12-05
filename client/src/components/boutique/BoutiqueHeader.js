@@ -1,6 +1,6 @@
 // components/boutique/BoutiqueHeader.jsx - Versión limpia con modales separados
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { Container, Row, Col, Badge, Button, Dropdown, Image, Modal, Form } from 'react-bootstrap';
+import { Container, Badge, Button, Dropdown } from 'react-bootstrap';
 import { useSelector, useDispatch } from 'react-redux';
 import { useHistory } from 'react-router-dom';
 import { 
@@ -9,7 +9,7 @@ import {
   FaCheckCircle, FaShare, FaHeart, FaRegHeart,
   FaFacebook, FaTwitter, FaWhatsapp, FaLink,
   FaChevronLeft, FaChevronRight, FaCamera, FaTrash,
-  FaUpload, FaTimes, FaEllipsisV,
+  FaUpload, FaEllipsisV,
   FaEdit, FaChartLine, FaUserPlus, FaUserCheck,
   FaArchive, FaFlag, FaUserFriends
 } from 'react-icons/fa';
@@ -31,6 +31,12 @@ import '../../styles/BoutiqueHeader.css';
 import ViewersModal from './modals/ViewersModal';
 import FollowersModal from './modals/FollowersModal';
 import LikesModal from './modals/LikesModal';
+
+const getImageUrl = (img) => {
+  if (!img) return null;
+  if (typeof img === 'string') return img;
+  return img.url || img.secure_url || null;
+};
 
 const RatingStars = React.memo(({ rating = 0 }) => {
   const stars = useMemo(() => {
@@ -98,9 +104,9 @@ const BoutiqueHeader = ({ boutique }) => {
   const [showStatusModal, setShowStatusModal] = useState(false);
 
   const reduxBoutique = useSelector(state =>
-    state.boutique.boutiques?.find(b => b._id === boutique._id)
+    state.boutique.boutiques?.find(b => b._id === boutique?._id)
   );
-  const currentBoutique = reduxBoutique || boutique;
+  const currentBoutique = reduxBoutique || boutique || {};
 
   const {
     _id,
@@ -116,7 +122,7 @@ const BoutiqueHeader = ({ boutique }) => {
     views = 0,
   } = currentBoutique;
 
-  const logoImage = images.length > 0 ? images[0] : null;
+  const logoImage = images.length > 0 ? getImageUrl(images[0]) : null;
 
   // ── efectos ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -141,16 +147,24 @@ const BoutiqueHeader = ({ boutique }) => {
     }
   }, [_id, isAuthenticated]);
 
-  useEffect(() => { if (header_images?.length > 0) setHeaderImages(header_images); }, [header_images]);
+  useEffect(() => {
+    if (Array.isArray(header_images)) {
+      setHeaderImages(header_images);
+      setCurrentSlide(prev => (prev >= header_images.length ? 0 : prev));
+    }
+  }, [header_images]);
+
   useEffect(() => {
     setThemeColor(couleur_theme);
     document.documentElement.style.setProperty('--theme-color', couleur_theme);
   }, [couleur_theme]);
+
   useEffect(() => {
     if (headerImages.length <= 1) return;
     const id = setInterval(() => setCurrentSlide(p => (p + 1) % headerImages.length), 5000);
     return () => clearInterval(id);
   }, [headerImages.length]);
+
   useEffect(() => { if (_id) dispatch(incrementBoutiqueView(_id)); }, [_id]);
 
   // ── carousel ─────────────────────────────────────────────────────────────
@@ -302,10 +316,18 @@ const BoutiqueHeader = ({ boutique }) => {
   }, [dispatch]);
 
   // ── estilos ──────────────────────────────────────────────────────────────
-  const heroStyle = useMemo(() => headerImages.length === 0
+  const activeBackgroundUrl = headerImages.length > 0 ? getImageUrl(headerImages[currentSlide]) : null;
+
+  const heroStyle = useMemo(() => !activeBackgroundUrl
     ? { background: `linear-gradient(135deg, ${themeColor} 0%, ${adjustColor(themeColor, 30)} 100%)` }
-    : { backgroundImage: `url(${headerImages[currentSlide]?.url || headerImages[currentSlide]})`, backgroundSize: 'cover', backgroundPosition: 'center', transition: 'background-image 0.5s ease-in-out' }
-  , [headerImages, currentSlide, themeColor]);
+    : {
+        backgroundImage: `url("${activeBackgroundUrl}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        transition: 'background-image 0.5s ease-in-out'
+      }
+  , [activeBackgroundUrl, themeColor]);
 
   function adjustColor(color, pct) {
     const n = parseInt(color.replace('#', ''), 16), a = Math.round(2.55 * pct);
@@ -345,7 +367,7 @@ const BoutiqueHeader = ({ boutique }) => {
           <div className="bh-row bh-row--name">
             {logoImage && (
               <div className="bh-logo">
-                <img src={logoImage.url || logoImage} alt={nom_boutique} loading="lazy" />
+                <img src={logoImage} alt={nom_boutique} loading="lazy" />
               </div>
             )}
             <div className="bh-name-block">
@@ -404,7 +426,7 @@ const BoutiqueHeader = ({ boutique }) => {
                     <Dropdown.Item onClick={() => setShowImageModal(true)}><FaUpload /> Ajouter des images</Dropdown.Item>
                     {headerImages.map((img, i) => (
                       <Dropdown.Item key={i} onClick={() => confirmDelete(i)}>
-                        <img src={img.url || img} className="bh-thumb" alt="" />
+                        <img src={getImageUrl(img)} className="bh-thumb" alt="" />
                         <span>Image {i + 1}</span>
                         <FaTrash className="text-danger" />
                       </Dropdown.Item>
@@ -496,10 +518,6 @@ const BoutiqueHeader = ({ boutique }) => {
         boutiqueName={nom_boutique}
         token={token}
       />
-
-      {/* Resto de modales existentes... */}
-      {/* Modal gestión de imágenes, confirmación eliminación, etc. */}
-      
     </div>
   );
 };

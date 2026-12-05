@@ -214,9 +214,192 @@ const boutiqueCtrl = {
     }
   },
 
+  updateBoutique: async function (req, res) {
+    try {
+      var id = req.params.boutiqueId;
+      var updateData = req.body || {};
+      var user = req.user;
+
+      var boutique = await Boutique.findById(id);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      var isAdmin = user.role === 'admin' || user.role === 'moderator';
+      if (boutique.user.toString() !== user._id.toString() && !isAdmin) {
+        return res.status(403).json({ success: false, message: 'Non autorisé' });
+      }
+
+      if (updateData.images !== undefined) {
+        boutique.images = sanitizeImageArray(updateData.images, 'logo');
+      }
+      if (updateData.header_images !== undefined) {
+        boutique.header_images = sanitizeImageArray(updateData.header_images, 'banner');
+      }
+      if (updateData.paymentMethods !== undefined) {
+        boutique.paymentMethods = sanitizePaymentMethods(updateData.paymentMethods);
+      }
+
+      var directFields = [
+        'nom_boutique',
+        'slogan_boutique',
+        'description_boutique',
+        'subCategory',
+        'articleType',
+        'plan',
+        'duree_abonnement',
+        'date_debut',
+        'date_fin',
+        'proprietaire',
+        'reseaux_sociaux',
+        'couleur_theme',
+        'montant_initial',
+        'mois_offerts',
+        'montant_ttc',
+        'methode_paiement',
+        'client_nom',
+        'client_telephone',
+      ];
+
+      directFields.forEach(function (field) {
+        if (updateData[field] !== undefined) {
+          boutique[field] = updateData[field];
+        }
+      });
+
+      await boutique.save();
+
+      res.json({
+        success: true,
+        message: 'Boutique mise à jour',
+        boutique: boutique,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
   // ============================================
-  // GET BOUTIQUE BY ID
+  // DELETE BOUTIQUE
   // ============================================
+  deleteBoutique: async (req, res) => {
+    try {
+      const boutiqueId = req.params.boutiqueId;
+      const userId = req.user._id;
+      const userRole = req.user.role;
+
+      const boutique = await Boutique.findById(boutiqueId);
+      if (!boutique) {
+        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+      }
+
+      const isOwner = boutique.user.toString() === userId.toString();
+      const isAdmin = userRole === 'admin' || userRole === 'moderator';
+
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({
+          success: false,
+          message: 'Non autorisé à supprimer cette boutique',
+        });
+      }
+
+      const deletionErrors = [];
+
+      const products = await BoutiqueProduct.find({ boutique: boutiqueId });
+      if (products.length > 0) {
+        for (const product of products) {
+          if (product.images && product.images.length > 0) {
+            for (const image of product.images) {
+              if (image.public_id) {
+                try {
+                  await cloudinary.uploader.destroy(image.public_id);
+                } catch (err) {
+                  deletionErrors.push(`Produit ${product._id}: ${err.message}`);
+                }
+              }
+            }
+          }
+          await BoutiqueProduct.findByIdAndDelete(product._id);
+        }
+      }
+
+      if (boutique.images && boutique.images.length > 0) {
+        for (const image of boutique.images) {
+          if (image.public_id) {
+            try {
+              await cloudinary.uploader.destroy(image.public_id);
+            } catch (err) {
+              deletionErrors.push(`Logo boutique: ${err.message}`);
+            }
+          } else if (image.url && image.url.includes('cloudinary.com')) {
+            try {
+              const match = image.url.match(/\/upload\/(?:v\d+\/)?(.+?)\.\w+$/);
+              if (match) await cloudinary.uploader.destroy(match[1]);
+            } catch (err) {
+              deletionErrors.push(`Logo boutique URL: ${err.message}`);
+            }
+          }
+        }
+      }
+
+      if (boutique.header_images && boutique.header_images.length > 0) {
+        for (const headerImage of boutique.header_images) {
+          if (headerImage.public_id) {
+            try {
+              await cloudinary.uploader.destroy(headerImage.public_id);
+            } catch (err) {
+              deletionErrors.push(`Image fond: ${err.message}`);
+            }
+          } else if (headerImage.url && headerImage.url.includes('cloudinary.com')) {
+            try {
+              const match = headerImage.url.match(/\/upload\/(?:v\d+\/)?(.+?)\.\w+$/);
+              if (match) await cloudinary.uploader.destroy(match[1]);
+            } catch (err) {
+              deletionErrors.push(`Image fond URL: ${err.message}`);
+            }
+          }
+        }
+      }
+
+      if (boutique.followers && boutique.followers.length > 0) {
+        try {
+          await User.updateMany(
+            { _id: { $in: boutique.followers } },
+            { $pull: { followingBoutiques: boutiqueId } }
+          );
+        } catch (err) {
+          deletionErrors.push(`Followers: ${err.message}`);
+        }
+      }
+
+      if (boutique.likes && boutique.likes.length > 0) {
+        try {
+          await User.updateMany(
+            { _id: { $in: boutique.likes } },
+            { $pull: { likedBoutiques: boutiqueId } }
+          );
+        } catch (err) {
+          deletionErrors.push(`Likes: ${err.message}`);
+        }
+      }
+
+      await Boutique.findByIdAndDelete(boutiqueId);
+
+      res.json({
+        success: true,
+        message:
+          deletionErrors.length > 0
+            ? `Boutique supprimée avec avertissements: ${deletionErrors.join(', ')}`
+            : 'Boutique supprimée avec succès',
+        deletedBoutiqueId: boutiqueId,
+        deletedProductsCount: products.length,
+        warnings: deletionErrors.length > 0 ? deletionErrors : undefined,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
   getBoutique: async function (req, res) {
     try {
       var id = req.params.id;
@@ -484,198 +667,7 @@ const boutiqueCtrl = {
     }
   },
 
-  // ============================================
-  // UPDATE BOUTIQUE
-  // ============================================
-  updateBoutique: async function (req, res) {
-    try {
-      var id = req.params.boutiqueId;
-      var updateData = req.body || {};
-      var user = req.user;
-
-      var boutique = await Boutique.findById(id);
-      if (!boutique) {
-        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
-      }
-
-      var isAdmin = user.role === 'admin' || user.role === 'moderator';
-      if (boutique.user.toString() !== user._id.toString() && !isAdmin) {
-        return res.status(403).json({ success: false, message: 'Non autorisé' });
-      }
-
-      if (updateData.images !== undefined) {
-        boutique.images = sanitizeImageArray(updateData.images, 'logo');
-      }
-      if (updateData.header_images !== undefined) {
-        boutique.header_images = sanitizeImageArray(updateData.header_images, 'banner');
-      }
-      if (updateData.paymentMethods !== undefined) {
-        boutique.paymentMethods = sanitizePaymentMethods(updateData.paymentMethods);
-      }
-
-      var directFields = [
-        'nom_boutique',
-        'slogan_boutique',
-        'description_boutique',
-        'subCategory',
-        'articleType',
-        'plan',
-        'duree_abonnement',
-        'date_debut',
-        'date_fin',
-        'proprietaire',
-        'reseaux_sociaux',
-        'couleur_theme',
-        'montant_initial',
-        'mois_offerts',
-        'montant_ttc',
-        'methode_paiement',
-        'client_nom',
-        'client_telephone',
-      ];
-
-      directFields.forEach(function (field) {
-        if (updateData[field] !== undefined) {
-          boutique[field] = updateData[field];
-        }
-      });
-
-      await boutique.save();
-
-      res.json({
-        success: true,
-        message: 'Boutique mise à jour',
-        boutique: boutique,
-      });
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  },
-
-  // ============================================
-  // DELETE BOUTIQUE
-  // ============================================
-  deleteBoutique: async (req, res) => {
-    try {
-      const boutiqueId = req.params.boutiqueId;
-      const userId = req.user._id;
-      const userRole = req.user.role;
-
-      const boutique = await Boutique.findById(boutiqueId);
-      if (!boutique) {
-        return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
-      }
-
-      const isOwner = boutique.user.toString() === userId.toString();
-      const isAdmin = userRole === 'admin' || userRole === 'moderator';
-
-      if (!isOwner && !isAdmin) {
-        return res.status(403).json({
-          success: false,
-          message: 'Non autorisé à supprimer cette boutique',
-        });
-      }
-
-      const deletionErrors = [];
-
-      const products = await BoutiqueProduct.find({ boutique: boutiqueId });
-      if (products.length > 0) {
-        for (const product of products) {
-          if (product.images && product.images.length > 0) {
-            for (const image of product.images) {
-              if (image.public_id) {
-                try {
-                  await cloudinary.uploader.destroy(image.public_id);
-                } catch (err) {
-                  deletionErrors.push(`Produit ${product._id}: ${err.message}`);
-                }
-              }
-            }
-          }
-          await BoutiqueProduct.findByIdAndDelete(product._id);
-        }
-      }
-
-      if (boutique.images && boutique.images.length > 0) {
-        for (const image of boutique.images) {
-          if (image.public_id) {
-            try {
-              await cloudinary.uploader.destroy(image.public_id);
-            } catch (err) {
-              deletionErrors.push(`Logo boutique: ${err.message}`);
-            }
-          } else if (image.url && image.url.includes('cloudinary.com')) {
-            try {
-              const match = image.url.match(/\/upload\/(?:v\d+\/)?(.+?)\.\w+$/);
-              if (match) await cloudinary.uploader.destroy(match[1]);
-            } catch (err) {
-              deletionErrors.push(`Logo boutique URL: ${err.message}`);
-            }
-          }
-        }
-      }
-
-      if (boutique.header_images && boutique.header_images.length > 0) {
-        for (const headerImage of boutique.header_images) {
-          if (headerImage.public_id) {
-            try {
-              await cloudinary.uploader.destroy(headerImage.public_id);
-            } catch (err) {
-              deletionErrors.push(`Image fond: ${err.message}`);
-            }
-          } else if (headerImage.url && headerImage.url.includes('cloudinary.com')) {
-            try {
-              const match = headerImage.url.match(/\/upload\/(?:v\d+\/)?(.+?)\.\w+$/);
-              if (match) await cloudinary.uploader.destroy(match[1]);
-            } catch (err) {
-              deletionErrors.push(`Image fond URL: ${err.message}`);
-            }
-          }
-        }
-      }
-
-      if (boutique.followers && boutique.followers.length > 0) {
-        try {
-          await User.updateMany(
-            { _id: { $in: boutique.followers } },
-            { $pull: { followingBoutiques: boutiqueId } }
-          );
-        } catch (err) {
-          deletionErrors.push(`Followers: ${err.message}`);
-        }
-      }
-
-      if (boutique.likes && boutique.likes.length > 0) {
-        try {
-          await User.updateMany(
-            { _id: { $in: boutique.likes } },
-            { $pull: { likedBoutiques: boutiqueId } }
-          );
-        } catch (err) {
-          deletionErrors.push(`Likes: ${err.message}`);
-        }
-      }
-
-      await Boutique.findByIdAndDelete(boutiqueId);
-
-      res.json({
-        success: true,
-        message:
-          deletionErrors.length > 0
-            ? `Boutique supprimée avec avertissements: ${deletionErrors.join(', ')}`
-            : 'Boutique supprimée avec succès',
-        deletedBoutiqueId: boutiqueId,
-        deletedProductsCount: products.length,
-        warnings: deletionErrors.length > 0 ? deletionErrors : undefined,
-      });
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  },
-
-  // ============================================
-  // FILTER BOUTIQUES
-  // ============================================
+   
   filterBoutiques: async function (req, res) {
     try {
       var page = parseInt(req.query.page) || 1;

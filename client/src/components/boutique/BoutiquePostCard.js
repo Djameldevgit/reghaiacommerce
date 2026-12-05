@@ -1,15 +1,14 @@
-// components/boutique/BoutiqueCard.jsx
-// ─── CSS integrado directamente ─────────────────────────────────────────────
-
-import React, { useState } from 'react';
-import { Modal, Form, Button } from 'react-bootstrap';
+import React, { useState, useEffect, useRef } from 'react';
+import { Modal, Form, Button, Dropdown } from 'react-bootstrap';
 import { useHistory } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   FaStore, FaCheckCircle, FaMapMarkerAlt, FaTag, FaEye,
   FaBoxes, FaClock, FaCrown, FaFlag, FaStar, FaRegStar,
-  FaHeart, FaRegHeart, FaShare, FaBookmark, FaRegBookmark
+  FaHeart, FaRegHeart, FaShare, FaBookmark, FaRegBookmark,
+  FaEllipsisV, FaEdit, FaTrash, FaToggleOn, FaToggleOff, FaCreditCard
 } from 'react-icons/fa';
+import { deleteBoutique } from '../../redux/actions/boutiqueAction';
 import { GLOBALTYPES } from '../../redux/actions/globalTypes';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -110,7 +109,60 @@ const CARD_STYLES = `
     position: absolute;
     top: 10px;
     right: 10px;
-    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 4;
+  }
+
+  .bc-manage-toggle::after {
+    display: none !important;
+  }
+
+  .bc-manage-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.75);
+    background: rgba(17,24,39,0.72);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: var(--bc-t);
+  }
+
+  .bc-manage-btn:hover {
+    background: rgba(17,24,39,0.92);
+    transform: scale(1.06);
+  }
+
+  /* Menú de gestión centrado dentro del card */
+  .bc-manage-menu {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    min-width: 210px;
+    max-width: 90vw;
+    border-radius: 14px !important;
+    padding: 6px !important;
+    box-shadow: 0 18px 44px rgba(17,24,39,0.26) !important;
+    z-index: 1060 !important;
+  }
+
+  .bc-manage-menu .dropdown-item {
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   /* ── Logo ─────────────────────────────────────────────── */
@@ -181,7 +233,6 @@ const CARD_STYLES = `
     letter-spacing: 0.04em;
     margin: 0 0 4px;
     line-height: 1.25;
-    /* degradado con el color temático */
     background: linear-gradient(135deg, var(--bc-color, #2563eb), var(--bc-color-dark, #1e40af));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -281,7 +332,7 @@ const CARD_STYLES = `
     font-weight: 600;
   }
 
-  /* ── Acciones hover (like / save / share / report) ────── */
+  /* ── Acciones ─────────────────────────────────────────── */
   .bc-actions {
     display: flex;
     align-items: center;
@@ -417,29 +468,68 @@ const Stars = ({ rating = 0 }) => {
 /* ═══════════════════════════════════════════════════════════════
    COMPONENTE PRINCIPAL
    ═══════════════════════════════════════════════════════════════ */
-const BoutiquePostCard = ({ boutique, showActions = true }) => {
+const BoutiquePostCard = ({ boutique, showActions = true, canManage = false, onDeleted }) => {
   const history  = useHistory();
   const dispatch = useDispatch();
-  const { auth } = useSelector(s => s);
+  const auth     = useSelector(s => s.auth);
 
   const [imageError,       setImageError]       = useState(false);
   const [showReportModal,  setShowReportModal]   = useState(false);
+  const [showDeleteModal,  setShowDeleteModal]   = useState(false);
+  const [isDeleting,       setIsDeleting]        = useState(false);
   const [isLiked,          setIsLiked]           = useState(false);
   const [isSaved,          setIsSaved]           = useState(false);
   const [showShareTooltip, setShowShareTooltip]  = useState(false);
+  const [showMenu,         setShowMenu]          = useState(false);
 
-  /* ── datos ── */
-  const logo        = boutique.images?.[0]?.url || boutique.images?.[0] || null;
-  const banner      = (!imageError && boutique.header_images?.[0]?.url) || (!imageError && boutique.header_images?.[0]) || null;
-  const theme       = boutique.couleur_theme || CATEGORY_COLORS[(boutique.categorie || '').toLowerCase()] || '#2563eb';
-  const themeDark   = adjustColor(theme, -20);
+  const menuRef = useRef(null);
 
-  const planLabel   = { premium:'Premium', basique:'Basique', gratuit:'Gratuit' }[boutique.plan] || 'Pro';
-  const planClass   = `bc-badge--plan-${boutique.plan || 'gratuit'}`;
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
-  /* ── handlers ── */
+  useEffect(() => {
+    const rawBanner = boutique?.header_images?.[0]?.url || boutique?.header_images?.[0];
+    if (!rawBanner) {
+      setImageError(true);
+      return;
+    }
+    setImageError(false);
+    const img = new Image();
+    img.src = rawBanner;
+    img.onerror = () => setImageError(true);
+  }, [boutique?.header_images]);
+
+  if (!boutique) return null;
+
+  const currentUserId = auth?.user?._id;
+  const ownerId = boutique?.user?._id || boutique?.user || boutique?.proprietaire?._id;
+  const isOwner = Boolean(currentUserId && ownerId && String(currentUserId) === String(ownerId));
+  const isAdmin = auth?.user?.role === 'admin';
+  const showManageMenu = canManage || isOwner || isAdmin;
+
+  const logo      = boutique.images?.[0]?.url || boutique.images?.[0] || null;
+  const banner    = (!imageError && (boutique.header_images?.[0]?.url || boutique.header_images?.[0])) || null;
+  const theme     = boutique.couleur_theme || CATEGORY_COLORS[(boutique.categorie || '').toLowerCase()] || '#2563eb';
+  const themeDark = adjustColor(theme, -20);
+  const isActive  = boutique.isActive !== false;
+
+  const planLabel = { premium:'Premium', basique:'Basique', gratuit:'Gratuit' }[boutique.plan] || 'Pro';
+  const planClass = `bc-badge--plan-${boutique.plan || 'gratuit'}`;
+
   const handleClick = (e) => {
-    if (e.target.closest('.bc-act-btn')) return;
+    if (showMenu || showReportModal || showDeleteModal) return;
+    if (
+      e.target.closest('.bc-act-btn') ||
+      e.target.closest('.bc-manage-btn') ||
+      e.target.closest('.bc-manage-menu')
+    ) return;
     history.push(`/boutique/${boutique._id}`);
   };
 
@@ -448,6 +538,50 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
     navigator.clipboard.writeText(window.location.origin + `/boutique/${boutique._id}`);
     setShowShareTooltip(true);
     setTimeout(() => setShowShareTooltip(false), 2000);
+  };
+
+  const handleEdit = (e) => {
+    e.stopPropagation();
+    setShowMenu(false);
+    history.push(`/edit-boutique/${boutique._id}`);
+  };
+
+  const handleActivate = (e) => {
+    e.stopPropagation();
+    setShowMenu(false);
+    if (!boutique.isActive && !boutique.pendiente) {
+      history.push(`/payment-boutique/${boutique._id}`, {
+        boutiqueName: boutique.nom_boutique,
+        boutiqueId: boutique._id
+      });
+    } else if (boutique.isActive) {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { info: 'Votre boutique est déjà active.' }
+      });
+    } else {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { info: 'Votre boutique est en attente de vérification.' }
+      });
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await dispatch(deleteBoutique({ boutiqueId: boutique._id, auth }));
+      setShowDeleteModal(false);
+      if (typeof onDeleted === 'function') onDeleted(boutique._id);
+      dispatch({ type: GLOBALTYPES.ALERT, payload: { success: 'Boutique supprimée avec succès!' } });
+    } catch (error) {
+      dispatch({
+        type: GLOBALTYPES.ALERT,
+        payload: { error: error?.response?.data?.message || 'Erreur lors de la suppression' }
+      });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const submitReport = () => {
@@ -460,11 +594,11 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
       <style>{CARD_STYLES}</style>
 
       <div
-        className={`bc-root`}
+        className="bc-root"
         style={{ '--bc-color': theme, '--bc-color-dark': themeDark }}
       >
         <div
-          className={`bc-card ${!boutique.isActive ? 'bc-card--inactive' : ''}`}
+          className={`bc-card ${!isActive ? 'bc-card--inactive' : ''}`}
           onClick={handleClick}
         >
 
@@ -478,7 +612,6 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
           >
             {banner && <div className="bc-banner-overlay" />}
 
-            {/* badge verificado */}
             <div className="bc-badges-tl">
               {boutique.isVerified && (
                 <span className="bc-badge bc-badge--verified">
@@ -487,12 +620,75 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
               )}
             </div>
 
-            {/* badge plan */}
-            <div className="bc-badge-tr">
+            <div className="bc-badge-tr" ref={menuRef}>
               <span className={`bc-badge ${planClass}`}>
                 {boutique.plan === 'premium' && <FaCrown size={9} />}
                 {planLabel}
               </span>
+
+              {showManageMenu && (
+                <Dropdown
+                  show={showMenu}
+                  onToggle={(nextShow, meta) => {
+                    if (meta?.source === 'select' || meta?.source === 'click') {
+                      setShowMenu(nextShow);
+                    }
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Dropdown.Toggle
+                    as="button"
+                    type="button"
+                    className="bc-manage-btn bc-manage-toggle"
+                    title="Gérer la boutique"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowMenu((prev) => !prev);
+                    }}
+                  >
+                    <FaEllipsisV size={12} />
+                  </Dropdown.Toggle>
+
+                  {showMenu && (
+                    <Dropdown.Menu show className="bc-manage-menu border-0">
+                      <Dropdown.Item onClick={handleEdit}>
+                        <FaEdit className="text-primary" />
+                        <span>Modifier</span>
+                      </Dropdown.Item>
+
+                      {!boutique.pendiente && (
+                        <Dropdown.Item onClick={handleActivate}>
+                          {isActive ? (
+                            <>
+                              <FaToggleOff className="text-success" />
+                              <span>Active</span>
+                            </>
+                          ) : (
+                            <>
+                              <FaCreditCard className="text-warning" />
+                              <span>Activer</span>
+                            </>
+                          )}
+                        </Dropdown.Item>
+                      )}
+
+                      <Dropdown.Divider />
+
+                      <Dropdown.Item
+                        className="text-danger"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowMenu(false);
+                          setShowDeleteModal(true);
+                        }}
+                      >
+                        <FaTrash />
+                        <span>Supprimer</span>
+                      </Dropdown.Item>
+                    </Dropdown.Menu>
+                  )}
+                </Dropdown>
+              )}
             </div>
           </div>
 
@@ -500,11 +696,11 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
           <div className="bc-logo-wrap">
             <div className="bc-logo" style={{ borderColor: theme, outlineColor: `${theme}40` }}>
               {logo
-                ? <img src={logo} alt={boutique.nom_boutique} onError={e => e.target.style.display='none'} />
+                ? <img src={logo} alt={boutique.nom_boutique} onError={e => { e.currentTarget.style.display = 'none'; }} />
                 : <FaStore size={34} color={theme} />
               }
             </div>
-            <div className={`bc-logo-dot ${!boutique.isActive ? 'bc-logo-dot--inactive' : ''}`} />
+            <div className={`bc-logo-dot ${!isActive ? 'bc-logo-dot--inactive' : ''}`} />
           </div>
 
           {/* ══ BODY ════════════════════════════════════════ */}
@@ -512,7 +708,7 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
             <h6 className="bc-name">{boutique.nom_boutique}</h6>
 
             {boutique.slogan_boutique && (
-              <p className="bc-slogan">"{boutique.slogan_boutique}"</p>
+              <p className="bc-slogan">&ldquo;{boutique.slogan_boutique}&rdquo;</p>
             )}
 
             <span
@@ -538,7 +734,6 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
           {/* ══ STATS ═══════════════════════════════════════ */}
           <div className="bc-footer">
             <div className="bc-stats">
-              {/* Produits */}
               <div className="bc-stat">
                 <div className="bc-stat-icon" style={{ background:`${theme}14` }}>
                   <FaBoxes size={13} color={theme} />
@@ -546,7 +741,6 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
                 <span className="bc-stat-value">{fmt(boutique.stats?.produits)}</span>
                 <span className="bc-stat-label">Produits</span>
               </div>
-              {/* Vues */}
               <div className="bc-stat">
                 <div className="bc-stat-icon" style={{ background:'#e0f2fe' }}>
                   <FaEye size={13} color="#0ea5e9" />
@@ -554,7 +748,6 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
                 <span className="bc-stat-value">{fmt(boutique.stats?.vues)}</span>
                 <span className="bc-stat-label">Vues</span>
               </div>
-              {/* Wilaya */}
               <div className="bc-stat">
                 <div className="bc-stat-icon" style={{ background:'#fce7f3' }}>
                   <FaMapMarkerAlt size={12} color="#ec4899" />
@@ -564,13 +757,14 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
                 </span>
                 <span className="bc-stat-label">Ville</span>
               </div>
-              {/* Date */}
               <div className="bc-stat">
                 <div className="bc-stat-icon" style={{ background:'#f5f3ff' }}>
                   <FaClock size={12} color="#8b5cf6" />
                 </div>
                 <span className="bc-stat-value" style={{ fontSize:'0.65rem', textAlign:'center', lineHeight:1.2 }}>
-                  {new Date(boutique.createdAt).toLocaleDateString('fr-FR', { month:'short', year:'2-digit' })}
+                  {boutique.createdAt
+                    ? new Date(boutique.createdAt).toLocaleDateString('fr-FR', { month:'short', year:'2-digit' })
+                    : ''}
                 </span>
                 <span className="bc-stat-label">Depuis</span>
               </div>
@@ -581,14 +775,16 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
           {showActions && (
             <div className="bc-actions">
               <button
+                type="button"
                 className={`bc-act-btn ${isLiked ? 'bc-act-btn--liked' : ''}`}
                 onClick={e => { e.stopPropagation(); setIsLiked(p => !p); }}
               >
                 {isLiked ? <FaHeart size={12} /> : <FaRegHeart size={12} />}
-                J'aime
+                J&apos;aime
               </button>
 
               <button
+                type="button"
                 className={`bc-act-btn ${isSaved ? 'bc-act-btn--saved' : ''}`}
                 onClick={e => { e.stopPropagation(); setIsSaved(p => !p); }}
               >
@@ -596,12 +792,13 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
                 Sauver
               </button>
 
-              <button className="bc-act-btn" onClick={handleShare}>
+              <button type="button" className="bc-act-btn" onClick={handleShare}>
                 <FaShare size={11} />
                 Partager
               </button>
 
               <button
+                type="button"
                 className="bc-act-btn bc-act-btn--report"
                 onClick={e => { e.stopPropagation(); setShowReportModal(true); }}
                 title="Signaler"
@@ -618,6 +815,38 @@ const BoutiquePostCard = ({ boutique, showActions = true }) => {
       {showShareTooltip && (
         <div className="bc-share-tooltip">✓ Lien copié !</div>
       )}
+
+      {/* ── Modal confirmación eliminar ─────────────────── */}
+      <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
+        <Modal.Header closeButton style={{ borderBottom:'1px solid #f1f5f9', background:'#fafbfc' }}>
+          <Modal.Title style={{ fontSize:'1rem', fontWeight:'800', fontFamily:'DM Sans,sans-serif' }}>
+            Supprimer la boutique
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body style={{ padding:'20px 24px' }}>
+          <p style={{ fontSize:'0.88rem', color:'#4b5563', marginBottom:0 }}>
+            Voulez-vous vraiment supprimer <strong>{boutique.nom_boutique}</strong> ? Cette action est irréversible.
+          </p>
+        </Modal.Body>
+        <Modal.Footer style={{ border:'none', background:'#fafbfc', padding:'12px 24px', gap:'8px' }}>
+          <Button
+            variant="light"
+            disabled={isDeleting}
+            onClick={() => setShowDeleteModal(false)}
+            style={{ borderRadius:'10px', fontFamily:'DM Sans,sans-serif', fontWeight:'600', fontSize:'0.84rem' }}
+          >
+            Annuler
+          </Button>
+          <Button
+            variant="danger"
+            disabled={isDeleting}
+            onClick={handleConfirmDelete}
+            style={{ borderRadius:'10px', fontFamily:'DM Sans,sans-serif', fontWeight:'700', fontSize:'0.84rem' }}
+          >
+            {isDeleting ? 'Suppression...' : 'Supprimer'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* ── Modal signalement ───────────────────────────── */}
       <Modal show={showReportModal} onHide={() => setShowReportModal(false)} centered>

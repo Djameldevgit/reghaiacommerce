@@ -12,13 +12,13 @@ const NotificationsPage = () => {
   const { auth, notify, languageReducer } = useSelector(state => state)
   const dispatch = useDispatch()
   const { t, i18n } = useTranslation('notify')
-  const lang = languageReducer.language || 'es'
+  const lang = languageReducer?.language || 'es'
   const [filter, setFilter] = useState('all') // all, unread, read
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
   const [showControls, setShowControls] = useState(false)
 
-  // Detectar dirección del texto
   const isRTL = lang === 'ar'
+  const notifyList = Array.isArray(notify?.data) ? notify.data : []
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768)
@@ -59,7 +59,7 @@ const NotificationsPage = () => {
   }
 
   const handleDeleteAll = () => {
-    const newArr = notify.data.filter(item => item.isRead === false)
+    const newArr = notifyList.filter(item => item.isRead === false)
     if (newArr.length === 0) return dispatch(deleteAllNotifies(auth.token))
 
     if (window.confirm(t('confirmDelete', { count: newArr.length }))) {
@@ -68,24 +68,23 @@ const NotificationsPage = () => {
   }
 
   const handleMarkAllAsRead = () => {
-    const unreadNotifications = notify.data.filter(msg => !msg.isRead)
+    const unreadNotifications = notifyList.filter(msg => !msg.isRead)
     unreadNotifications.forEach(msg => {
       dispatch(isReadNotify({ msg, auth }))
     })
   }
 
-  // Filtrar notificaciones
-  const filteredNotifications = notify.data.filter(msg => {
+  const filteredNotifications = notifyList.filter(msg => {
     if (filter === 'unread') return !msg.isRead
     if (filter === 'read') return msg.isRead
     return true
   })
 
-  const unreadCount = notify.data.filter(msg => !msg.isRead).length
-  const readCount = notify.data.length - unreadCount
+  const unreadCount = notifyList.filter(msg => !msg.isRead).length
+  const readCount = notifyList.length - unreadCount
 
   return (
-    <Container className="py-4" dir={isRTL ? 'rtl' : 'ltr'}>
+    <Container className="py-3 py-md-4" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Header Mobile/Desktop */}
       <Row className="mb-3">
         <Col>
@@ -94,17 +93,16 @@ const NotificationsPage = () => {
               <h2 className={`mb-1 ${isMobile ? 'h4' : ''}`}>
                 {t('title')}
                 {unreadCount > 0 && (
-                  <Badge bg="danger" className={isRTL ? "me-2" : "ms-2"}>{unreadCount}</Badge>
+                  <Badge bg="danger" className={isRTL ? 'me-2' : 'ms-2'}>{unreadCount}</Badge>
                 )}
               </h2>
               <p className={`text-muted mb-0 ${isMobile ? 'small' : ''}`}>
-                {notify.data.length} {notify.data.length === 1 ? t('notification') : t('notifications')}
+                {notifyList.length} {notifyList.length === 1 ? t('notification') : t('notifications')}
               </p>
             </div>
-            
-            {/* Botón toggle para móvil */}
-            {isMobile && notify.data.length > 0 && (
-              <Button 
+
+            {isMobile && notifyList.length > 0 && (
+              <Button
                 variant="outline-primary"
                 size="sm"
                 onClick={() => setShowControls(!showControls)}
@@ -115,7 +113,7 @@ const NotificationsPage = () => {
                   gap: '6px'
                 }}
               >
-                <i className={`fas fa-sliders-h`} />
+                <i className="fas fa-sliders-h" />
                 {showControls ? t('hide') : t('options')}
               </Button>
             )}
@@ -123,18 +121,17 @@ const NotificationsPage = () => {
         </Col>
       </Row>
 
-      {/* Controles (Colapsables en móvil, siempre visibles en desktop) */}
-      {notify.data.length > 0 && (
+      {/* Controles */}
+      {notifyList.length > 0 && (
         <>
           {isMobile ? (
             <Collapse in={showControls}>
               <div className="mb-3">
                 <Card className="border-0 shadow-sm">
                   <Card.Body className="p-3">
-                    {/* Botones de acción */}
                     <div className="d-flex flex-wrap gap-2 mb-3">
-                      <Button 
-                        variant={notify.sound ? "danger" : "outline-danger"}
+                      <Button
+                        variant={notify.sound ? 'danger' : 'outline-danger'}
                         size="sm"
                         onClick={handleSound}
                         style={{ flex: '1 1 auto', minWidth: '80px' }}
@@ -144,7 +141,7 @@ const NotificationsPage = () => {
                       </Button>
 
                       {unreadCount > 0 && (
-                        <Button 
+                        <Button
                           variant="outline-primary"
                           size="sm"
                           onClick={handleMarkAllAsRead}
@@ -155,7 +152,7 @@ const NotificationsPage = () => {
                         </Button>
                       )}
 
-                      <Button 
+                      <Button
                         variant="outline-danger"
                         size="sm"
                         onClick={handleDeleteAll}
@@ -166,7 +163,6 @@ const NotificationsPage = () => {
                       </Button>
                     </div>
 
-                    {/* Filtros */}
                     <div className="btn-group w-100" role="group">
                       <button
                         type="button"
@@ -174,7 +170,7 @@ const NotificationsPage = () => {
                         onClick={() => setFilter('all')}
                         style={{ fontSize: '0.85rem' }}
                       >
-                        {t('all')} ({notify.data.length})
+                        {t('all')} ({notifyList.length})
                       </button>
                       <button
                         type="button"
@@ -198,13 +194,12 @@ const NotificationsPage = () => {
               </div>
             </Collapse>
           ) : (
-            // Desktop: siempre visible
             <>
               <Row className="mb-3">
                 <Col>
                   <div className="d-flex gap-2">
-                    <Button 
-                      variant={notify.sound ? "danger" : "outline-danger"}
+                    <Button
+                      variant={notify.sound ? 'danger' : 'outline-danger'}
                       onClick={handleSound}
                       title={notify.sound ? t('disableSound') : t('enableSound')}
                     >
@@ -212,7 +207,7 @@ const NotificationsPage = () => {
                     </Button>
 
                     {unreadCount > 0 && (
-                      <Button 
+                      <Button
                         variant="outline-primary"
                         onClick={handleMarkAllAsRead}
                       >
@@ -220,7 +215,7 @@ const NotificationsPage = () => {
                       </Button>
                     )}
 
-                    <Button 
+                    <Button
                       variant="outline-danger"
                       onClick={handleDeleteAll}
                     >
@@ -238,7 +233,7 @@ const NotificationsPage = () => {
                       className={`btn ${filter === 'all' ? 'btn-primary' : 'btn-outline-primary'}`}
                       onClick={() => setFilter('all')}
                     >
-                      {t('all')} ({notify.data.length})
+                      {t('all')} ({notifyList.length})
                     </button>
                     <button
                       type="button"
@@ -265,7 +260,7 @@ const NotificationsPage = () => {
       {/* Lista de notificaciones */}
       <Row>
         <Col>
-          {notify.data.length === 0 ? (
+          {notifyList.length === 0 ? (
             <Card className="text-center py-5 border-0 shadow-sm">
               <Card.Body>
                 <Image src={NoNotice} alt="NoNotice" style={{ maxWidth: isMobile ? '150px' : '200px' }} />
@@ -280,132 +275,166 @@ const NotificationsPage = () => {
             </Card>
           ) : (
             <div className="d-flex flex-column gap-2">
-              {filteredNotifications.map((msg, index) => (
-                <Card 
-                  key={index} 
-                  className={`${!msg.isRead ? 'border-primary' : 'border-0'} shadow-sm`}
-                  style={{ 
-                    backgroundColor: !msg.isRead ? '#f8f9ff' : 'white',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  <Card.Body className={isMobile ? 'p-2' : 'p-3'}>
-                    <div className="d-flex align-items-center justify-content-between">
-                      {/* Contenido principal */}
-                      <Link
-                        to={msg.url}
-                        className="d-flex align-items-center text-decoration-none text-dark flex-grow-1"
-                        onClick={() => handleIsRead(msg)}
-                        style={{ 
-                          minWidth: 0,
-                          flexDirection: isRTL ? 'row-reverse' : 'row'
-                        }}
-                      >
-                        <Avatar 
-                          src={msg.user.avatar} 
-                          size={isMobile ? "medium-avatar" : "big-avatar"} 
-                        />
+              {filteredNotifications.map((msg, index) => {
+                const actionText = msg?.text
+                  ? t(msg.text, { ns: msg.textNs || 'notify' })
+                  : ''
+                const snippetText = msg?.content ? ` — ${msg.content}` : ''
 
-                        <div className={isRTL ? "me-2" : "mx-2"} style={{ minWidth: 0, textAlign: isRTL ? 'right' : 'left', flex: 1 }}>
-                          <div className={`mb-1 ${isMobile ? 'small' : ''}`}>
-                            <strong className={isRTL ? "ms-1" : "me-1"}>{msg.user.username}</strong>
-                            <span>
-                              {msg.text
-                                ? t(msg.text, { ns: msg.textNs || 'notify' })
-                                : ''}
-                            </span>
-                          </div>
-                          
-                          {msg.content && (
-                            <small className="text-muted d-block text-truncate">
-                              {msg.content.slice(0, isMobile ? 30 : 50)}...
-                            </small>
-                          )}
-
-                          <div className={`d-flex align-items-center gap-2 mt-1 ${isRTL ? 'flex-row-reverse' : ''}`}>
-                            <small className="text-muted" style={{ fontSize: isMobile ? '0.7rem' : '0.8rem' }}>
-                              {moment(msg.createdAt).fromNow()}
-                            </small>
-                            {!msg.isRead && (
-                              <Badge bg="primary" pill style={{ fontSize: isMobile ? '0.65rem' : '0.75rem' }}>
-                                {t('new')}
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Imagen/Video preview */}
-                        {msg.image && (
-                          <div 
-                            style={{ 
-                              width: isMobile ? '40px' : '50px', 
-                              height: isMobile ? '40px' : '50px',
-                              flexShrink: 0
-                            }} 
-                            className={isRTL ? "me-2" : "ms-2"}
-                          >
-                            {msg.image.match(/video/i) ? (
-                              <video 
-                                src={msg.image} 
-                                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '4px' }} 
-                              />
-                            ) : (
-                              <Image 
-                                src={msg.image} 
-                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                rounded
-                              />
-                            )}
-                          </div>
-                        )}
-                      </Link>
-
-                      {/* Menú de tres puntos */}
-                      <Dropdown align={isRTL ? "start" : "end"} className={isRTL ? "me-1" : "ms-1"}>
-                        <Dropdown.Toggle 
-                          variant="link" 
-                          bsPrefix="p-0"
-                          className="text-muted"
-                          style={{ 
-                            border: 'none',
-                            boxShadow: 'none',
-                            textDecoration: 'none',
-                            fontSize: isMobile ? '0.9rem' : '1rem'
-                          }}
+                return (
+                  <Card
+                    key={msg?._id || index}
+                    className={`${!msg.isRead ? 'border-primary' : 'border-0'} shadow-sm rounded-3`}
+                    style={{
+                      backgroundColor: !msg.isRead ? '#f8f9ff' : '#ffffff',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <Card.Body className="py-2 px-2 px-sm-3">
+                      <div className="d-flex align-items-center justify-content-between gap-2">
+                        {/* Enlace principal con avatar, 2 líneas de texto y miniatura del post */}
+                        <Link
+                          to={msg.url}
+                          onClick={() => handleIsRead(msg)}
+                          className="d-flex align-items-center text-decoration-none text-dark flex-grow-1"
+                          style={{ minWidth: 0, gap: '10px' }}
                         >
-                          <i className="fas fa-ellipsis-v" />
-                        </Dropdown.Toggle>
+                          {/* 1. Imagen del usuario */}
+                          <div className="flex-shrink-0">
+                            <Avatar
+                              src={msg?.user?.avatar}
+                              size={isMobile ? 'medium-avatar' : 'big-avatar'}
+                            />
+                          </div>
 
-                        <Dropdown.Menu style={{ fontSize: isMobile ? '0.85rem' : '1rem' }}>
-                          {!msg.isRead ? (
-                            <Dropdown.Item onClick={() => handleMarkAsRead(msg)}>
-                              <i className={`fas fa-check ${isRTL ? 'ms-2' : 'me-2'}`} />
-                              {t('markAsRead')}
-                            </Dropdown.Item>
-                          ) : (
-                            <Dropdown.Item onClick={() => handleMarkAsUnread(msg)}>
-                              <i className={`fas fa-envelope ${isRTL ? 'ms-2' : 'me-2'}`} />
-                              {t('markAsUnread')}
-                            </Dropdown.Item>
+                          {/* 2. Bloque central de exactamente 2 líneas organizadas */}
+                          <div
+                            className="d-flex flex-column justify-content-center flex-grow-1"
+                            style={{
+                              minWidth: 0,
+                              gap: '3px',
+                              textAlign: isRTL ? 'right' : 'left'
+                            }}
+                          >
+                            {/* Línea 1: Usuario + acción / contenido */}
+                            <div
+                              className="text-truncate"
+                              style={{
+                                fontSize: isMobile ? '0.84rem' : '0.94rem',
+                                lineHeight: 1.3
+                              }}
+                            >
+                              <strong className={isRTL ? 'ms-1' : 'me-1'}>
+                                {msg?.user?.username || ''}
+                              </strong>
+                              <span>{actionText}</span>
+                              {snippetText && (
+                                <span className="text-muted">{snippetText}</span>
+                              )}
+                            </div>
+
+                            {/* Línea 2: Fecha relativa + badge de nuevo */}
+                            <div className="d-flex align-items-center gap-2" style={{ lineHeight: 1.25 }}>
+                              <small
+                                className="text-muted text-truncate"
+                                style={{ fontSize: isMobile ? '0.73rem' : '0.8rem' }}
+                              >
+                                {msg?.createdAt ? moment(msg.createdAt).fromNow() : ''}
+                              </small>
+                              {!msg.isRead && (
+                                <Badge
+                                  bg="primary"
+                                  pill
+                                  style={{ fontSize: isMobile ? '0.62rem' : '0.7rem' }}
+                                >
+                                  {t('new')}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* 3. Imagen / video del post */}
+                          {msg?.image && (
+                            <div
+                              className="flex-shrink-0"
+                              style={{
+                                width: isMobile ? '44px' : '52px',
+                                height: isMobile ? '44px' : '52px'
+                              }}
+                            >
+                              {msg.image.match(/video/i) ? (
+                                <video
+                                  src={msg.image}
+                                  style={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    borderRadius: '6px'
+                                  }}
+                                />
+                              ) : (
+                                <Image
+                                  src={msg.image}
+                                  alt="Post"
+                                  style={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    borderRadius: '6px'
+                                  }}
+                                />
+                              )}
+                            </div>
                           )}
-                          
-                          <Dropdown.Item as={Link} to={msg.url}>
-                            <i className={`fas fa-external-link-alt ${isRTL ? 'ms-2' : 'me-2'}`} />
-                            {t('viewDetails')}
-                          </Dropdown.Item>
-                          
-                          <Dropdown.Divider />
-                          
-                          <Dropdown.Item className="text-danger">
-                            <i className={`fas fa-trash ${isRTL ? 'ms-2' : 'me-2'}`} />
-                            {t('delete')}
-                          </Dropdown.Item>
-                        </Dropdown.Menu>
-                      </Dropdown>
-                    </div>
-                  </Card.Body>
-                </Card>
-              ))}
+                        </Link>
+
+                        {/* Menú de tres puntos */}
+                        <Dropdown align={isRTL ? 'start' : 'end'} className="flex-shrink-0">
+                          <Dropdown.Toggle
+                            variant="link"
+                            bsPrefix="p-0"
+                            className="text-muted px-1"
+                            style={{
+                              border: 'none',
+                              boxShadow: 'none',
+                              textDecoration: 'none',
+                              fontSize: isMobile ? '0.9rem' : '1rem'
+                            }}
+                          >
+                            <i className="fas fa-ellipsis-v" />
+                          </Dropdown.Toggle>
+
+                          <Dropdown.Menu style={{ fontSize: isMobile ? '0.85rem' : '1rem' }}>
+                            {!msg.isRead ? (
+                              <Dropdown.Item onClick={() => handleMarkAsRead(msg)}>
+                                <i className={`fas fa-check ${isRTL ? 'ms-2' : 'me-2'}`} />
+                                {t('markAsRead')}
+                              </Dropdown.Item>
+                            ) : (
+                              <Dropdown.Item onClick={() => handleMarkAsUnread(msg)}>
+                                <i className={`fas fa-envelope ${isRTL ? 'ms-2' : 'me-2'}`} />
+                                {t('markAsUnread')}
+                              </Dropdown.Item>
+                            )}
+
+                            <Dropdown.Item as={Link} to={msg.url}>
+                              <i className={`fas fa-external-link-alt ${isRTL ? 'ms-2' : 'me-2'}`} />
+                              {t('viewDetails')}
+                            </Dropdown.Item>
+
+                            <Dropdown.Divider />
+
+                            <Dropdown.Item className="text-danger">
+                              <i className={`fas fa-trash ${isRTL ? 'ms-2' : 'me-2'}`} />
+                              {t('delete')}
+                            </Dropdown.Item>
+                          </Dropdown.Menu>
+                        </Dropdown>
+                      </div>
+                    </Card.Body>
+                  </Card>
+                )
+              })}
             </div>
           )}
         </Col>

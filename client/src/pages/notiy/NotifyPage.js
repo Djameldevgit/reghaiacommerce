@@ -1,302 +1,448 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
-import { Card, Button, Badge, Alert, Spinner, Image } from 'react-bootstrap';
-import { FaBell, FaCheckDouble, FaTrash, FaEye, FaUserPlus, FaHeart, FaComment, FaStore, FaBox, FaVideo } from 'react-icons/fa';
-import { getNotifies, isReadNotify, deleteAllNotifies, NOTIFY_TYPES } from '../../redux/actions/notifyAction';
-import moment from 'moment';
+import React, { useEffect, useState } from 'react'
+import { useSelector, useDispatch } from 'react-redux'
+import { Link } from 'react-router-dom'
+import { Container, Row, Col, Card, Dropdown, Badge, Button, Image, Collapse } from 'react-bootstrap'
+ import Avatar from '../../components/Avatar'
+
+ 
+import moment from 'moment'
+import NoNotice from '../../images/notice.png'
+import { isReadNotify, NOTIFY_TYPES, deleteAllNotifies, getNotifies } from '../../redux/actions/notifyAction'
+import { useTranslation } from 'react-i18next'
 
 const NotifyPage = () => {
-  const dispatch = useDispatch();
-  const { auth, notify, socket } = useSelector(state => state);
-  const { data: notifies = [], loading = false } = notify;
+  const { auth, notify, languageReducer } = useSelector(state => state)
+  const dispatch = useDispatch()
+  const { t, i18n } = useTranslation('notify')
+  const lang = languageReducer?.language || 'es'
+  const [filter, setFilter] = useState('all') // all, unread, read
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
+  const [showControls, setShowControls] = useState(false)
 
-  const [message, setMessage] = useState({ show: false, text: '', type: '' });
-
-  // ✅ Cargar notificaciones
-  const loadNotifies = useCallback(() => {
-    if (auth?.token) {
-      dispatch(getNotifies(auth.token));
-    }
-  }, [dispatch, auth?.token]);
+  const isRTL = lang === 'ar'
+  const notifyList = Array.isArray(notify?.data) ? notify.data : []
 
   useEffect(() => {
-    loadNotifies();
-  }, [loadNotifies]);
+    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
-  // ✅ ESCUCHAR NOTIFICACIONES EN TIEMPO REAL - TOTALMENTE BLINDADO
   useEffect(() => {
-    // ✅ Validación completa
-    if (!socket) return;
-    if (!auth) return;
-    if (!auth.user) return;
-    if (!auth.user._id) return;
-
-    const userId = auth.user._id; // Guardar en variable para evitar problemas
-
-    const handleNewNotify = (newNotify) => {
-      console.log('🔔 Nueva notificación recibida:', newNotify);
-      
-      // ✅ Validar que la notificación es para este usuario
-      if (newNotify && newNotify.recipients && Array.isArray(newNotify.recipients)) {
-        if (newNotify.recipients.includes(userId)) {
-          dispatch({
-            type: NOTIFY_TYPES.CREATE_NOTIFY,
-            payload: newNotify
-          });
-          
-          setMessage({ 
-            show: true, 
-            text: 'Nouvelle notification reçue', 
-            type: 'info' 
-          });
-          setTimeout(() => setMessage({ show: false, text: '', type: '' }), 3000);
-        }
-      }
-    };
-
-    socket.on('createNotify', handleNewNotify);
-
-    return () => {
-      socket.off('createNotify', handleNewNotify);
-    };
-  }, [socket, dispatch, auth]);
-
-  const showMessage = (text, type) => {
-    setMessage({ show: true, text, type });
-    setTimeout(() => setMessage({ show: false, text: '', type: '' }), 3000);
-  };
-
-  // ✅ Marcar como leída
-  const handleMarkAsRead = async (notify) => {
-    if (!notify.isRead && auth?.token) {
-      await dispatch(isReadNotify({ msg: notify, auth }));
+    if (auth.token) {
+      dispatch(getNotifies(auth.token))
     }
-  };
+  }, [dispatch, auth.token])
 
-  // ✅ Marcar todas como leídas
-  const handleMarkAllAsRead = async () => {
-    if (!auth?.token) return;
-    
-    const unreadNotifies = notifies.filter(n => !n.isRead);
-    for (const notify of unreadNotifies) {
-      await dispatch(isReadNotify({ msg: notify, auth }));
+  useEffect(() => {
+    if (lang && lang !== i18n.language) {
+      i18n.changeLanguage(lang)
     }
-    showMessage('Toutes les notifications ont été marquées comme lues', 'success');
-  };
+  }, [lang, i18n])
 
-  // ✅ Eliminar todas las notificaciones
-  const handleDeleteAll = async () => {
-    if (!auth?.token) return;
-    if (!window.confirm('Supprimer toutes les notifications ? Cette action est irréversible.')) return;
-    
-    await dispatch(deleteAllNotifies(auth.token));
-    showMessage('Toutes les notifications ont été supprimées', 'warning');
-  };
-
-  // ✅ Obtener icono según tipo de notificación
-  const getNotifyIcon = (type) => {
-    switch (type) {
-      case 'follow':
-        return <FaUserPlus className="text-primary" size={18} />;
-      case 'like':
-        return <FaHeart className="text-danger" size={18} />;
-      case 'comment':
-        return <FaComment className="text-success" size={18} />;
-      case 'boutique':
-        return <FaStore className="text-warning" size={18} />;
-      case 'product':
-        return <FaBox className="text-info" size={18} />;
-      case 'video':
-        return <FaVideo className="text-purple" size={18} />;
-      case 'post':
-        return <FaBell className="text-primary" size={18} />;
-      case 'post_pending':
-        return <FaBell className="text-warning" size={18} />;
-      default:
-        return <FaBell className="text-secondary" size={18} />;
-    }
-  };
-
-  // ✅ Formatear fecha
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    return moment(dateString).fromNow();
-  };
-
-  // ✅ MOSTRAR LOADER MIENTRAS NO HAY USUARIO
-  if (!auth || !auth.user || !auth.user._id) {
-    return (
-      <Card className="border-0 shadow-sm text-center py-5">
-        <Spinner animation="border" variant="primary" />
-        <p className="mt-3">Chargement de l'utilisateur...</p>
-      </Card>
-    );
+  const handleIsRead = (msg) => {
+    dispatch(isReadNotify({ msg, auth }))
   }
 
-  if (loading && notifies.length === 0) {
-    return (
-      <Card className="border-0 shadow-sm text-center py-5">
-        <Spinner animation="border" variant="primary" />
-        <p className="mt-3">Chargement des notifications...</p>
-      </Card>
-    );
+  const handleMarkAsRead = (msg) => {
+    if (!msg.isRead) {
+      dispatch(isReadNotify({ msg, auth }))
+    }
   }
 
-  // ✅ Estadísticas - Con validación
-  const unreadCount = notifies.filter(n => n && !n.isRead).length;
+  const handleMarkAsUnread = (msg) => {
+    if (msg.isRead) {
+      dispatch(isReadNotify({ msg, auth }))
+    }
+  }
+
+  const handleSound = () => {
+    dispatch({ type: NOTIFY_TYPES.UPDATE_SOUND, payload: !notify.sound })
+  }
+
+  const handleDeleteAll = () => {
+    const newArr = notifyList.filter(item => item.isRead === false)
+    if (newArr.length === 0) return dispatch(deleteAllNotifies(auth.token))
+
+    if (window.confirm(t('confirmDelete', { count: newArr.length }))) {
+      return dispatch(deleteAllNotifies(auth.token))
+    }
+  }
+
+  const handleMarkAllAsRead = () => {
+    const unreadNotifications = notifyList.filter(msg => !msg.isRead)
+    unreadNotifications.forEach(msg => {
+      dispatch(isReadNotify({ msg, auth }))
+    })
+  }
+
+  const filteredNotifications = notifyList.filter(msg => {
+    if (filter === 'unread') return !msg.isRead
+    if (filter === 'read') return msg.isRead
+    return true
+  })
+
+  const unreadCount = notifyList.filter(msg => !msg.isRead).length
+  const readCount = notifyList.length - unreadCount
 
   return (
-    <>
-      {message.show && (
-        <Alert variant={message.type} dismissible onClose={() => setMessage({ show: false })}>
-          {message.text}
-        </Alert>
+    <Container className="py-3 py-md-4" dir={isRTL ? 'rtl' : 'ltr'}>
+      {/* Header Mobile/Desktop */}
+      <Row className="mb-3">
+        <Col>
+          <div className="d-flex justify-content-between align-items-center">
+            <div>
+              <h2 className={`mb-1 ${isMobile ? 'h4' : ''}`}>
+                {t('title')}
+                {unreadCount > 0 && (
+                  <Badge bg="danger" className={isRTL ? 'me-2' : 'ms-2'}>{unreadCount}</Badge>
+                )}
+              </h2>
+              <p className={`text-muted mb-0 ${isMobile ? 'small' : ''}`}>
+                {notifyList.length} {notifyList.length === 1 ? t('notification') : t('notifications')}
+              </p>
+            </div>
+
+            {isMobile && notifyList.length > 0 && (
+              <Button
+                variant="outline-primary"
+                size="sm"
+                onClick={() => setShowControls(!showControls)}
+                style={{
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <i className="fas fa-sliders-h" />
+                {showControls ? t('hide') : t('options')}
+              </Button>
+            )}
+          </div>
+        </Col>
+      </Row>
+
+      {/* Controles */}
+      {notifyList.length > 0 && (
+        <>
+          {isMobile ? (
+            <Collapse in={showControls}>
+              <div className="mb-3">
+                <Card className="border-0 shadow-sm">
+                  <Card.Body className="p-3">
+                    <div className="d-flex flex-wrap gap-2 mb-3">
+                      <Button
+                        variant={notify.sound ? 'danger' : 'outline-danger'}
+                        size="sm"
+                        onClick={handleSound}
+                        style={{ flex: '1 1 auto', minWidth: '80px' }}
+                      >
+                        <i className={`fas fa-bell${notify.sound ? '' : '-slash'} me-1`} />
+                        {notify.sound ? t('sound') : t('muted')}
+                      </Button>
+
+                      {unreadCount > 0 && (
+                        <Button
+                          variant="outline-primary"
+                          size="sm"
+                          onClick={handleMarkAllAsRead}
+                          style={{ flex: '1 1 auto', minWidth: '80px' }}
+                        >
+                          <i className="fas fa-check-double me-1" />
+                          {t('readAll')}
+                        </Button>
+                      )}
+
+                      <Button
+                        variant="outline-danger"
+                        size="sm"
+                        onClick={handleDeleteAll}
+                        style={{ flex: '1 1 auto', minWidth: '80px' }}
+                      >
+                        <i className="fas fa-trash me-1" />
+                        {t('deleteAll')}
+                      </Button>
+                    </div>
+
+                    <div className="btn-group w-100" role="group">
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${filter === 'all' ? 'btn-primary' : 'btn-outline-primary'}`}
+                        onClick={() => setFilter('all')}
+                        style={{ fontSize: '0.85rem' }}
+                      >
+                        {t('all')} ({notifyList.length})
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${filter === 'unread' ? 'btn-primary' : 'btn-outline-primary'}`}
+                        onClick={() => setFilter('unread')}
+                        style={{ fontSize: '0.85rem' }}
+                      >
+                        {t('unread')} ({unreadCount})
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${filter === 'read' ? 'btn-primary' : 'btn-outline-primary'}`}
+                        onClick={() => setFilter('read')}
+                        style={{ fontSize: '0.85rem' }}
+                      >
+                        {t('read')} ({readCount})
+                      </button>
+                    </div>
+                  </Card.Body>
+                </Card>
+              </div>
+            </Collapse>
+          ) : (
+            <>
+              <Row className="mb-3">
+                <Col>
+                  <div className="d-flex gap-2">
+                    <Button
+                      variant={notify.sound ? 'danger' : 'outline-danger'}
+                      onClick={handleSound}
+                      title={notify.sound ? t('disableSound') : t('enableSound')}
+                    >
+                      <i className={`fas fa-bell${notify.sound ? '' : '-slash'}`} />
+                    </Button>
+
+                    {unreadCount > 0 && (
+                      <Button
+                        variant="outline-primary"
+                        onClick={handleMarkAllAsRead}
+                      >
+                        {t('markAllAsRead')}
+                      </Button>
+                    )}
+
+                    <Button
+                      variant="outline-danger"
+                      onClick={handleDeleteAll}
+                    >
+                      {t('deleteAll')}
+                    </Button>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row className="mb-3">
+                <Col>
+                  <div className="btn-group" role="group">
+                    <button
+                      type="button"
+                      className={`btn ${filter === 'all' ? 'btn-primary' : 'btn-outline-primary'}`}
+                      onClick={() => setFilter('all')}
+                    >
+                      {t('all')} ({notifyList.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn ${filter === 'unread' ? 'btn-primary' : 'btn-outline-primary'}`}
+                      onClick={() => setFilter('unread')}
+                    >
+                      {t('unread')} ({unreadCount})
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn ${filter === 'read' ? 'btn-primary' : 'btn-outline-primary'}`}
+                      onClick={() => setFilter('read')}
+                    >
+                      {t('read')} ({readCount})
+                    </button>
+                  </div>
+                </Col>
+              </Row>
+            </>
+          )}
+        </>
       )}
 
-      <Card className="border-0 shadow-sm">
-        <Card.Header className="bg-white border-0 py-3">
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div>
-              <h5 className="mb-0 fw-bold">
-                <FaBell className="me-2" style={{ color: '#EC4899' }} />
-                Notifications
-                {unreadCount > 0 && (
-                  <Badge bg="danger" className="ms-2 rounded-pill">
-                    {unreadCount} non lue(s)
-                  </Badge>
-                )}
-              </h5>
-              <small className="text-muted">
-                {notifies.length} notification(s) au total
-              </small>
-            </div>
-            <div className="d-flex gap-2">
-              {notifies.length > 0 && unreadCount > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline-primary"
-                  onClick={handleMarkAllAsRead}
-                  title="Marquer tout comme lu"
-                >
-                  <FaCheckDouble className="me-1" /> Tout marquer lu
-                </Button>
-              )}
-              {notifies.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline-danger"
-                  onClick={handleDeleteAll}
-                  title="Supprimer toutes"
-                >
-                  <FaTrash className="me-1" /> Tout supprimer
-                </Button>
-              )}
-            </div>
-          </div>
-        </Card.Header>
+      {/* Lista de notificaciones */}
+      <Row>
+        <Col>
+          {notifyList.length === 0 ? (
+            <Card className="text-center py-5 border-0 shadow-sm">
+              <Card.Body>
+                <Image src={NoNotice} alt="NoNotice" style={{ maxWidth: isMobile ? '150px' : '200px' }} />
+                <p className="text-muted mt-3">{t('noNotifications')}</p>
+              </Card.Body>
+            </Card>
+          ) : filteredNotifications.length === 0 ? (
+            <Card className="text-center py-5 border-0 shadow-sm">
+              <Card.Body>
+                <p className="text-muted">{t('noNotificationsInCategory')}</p>
+              </Card.Body>
+            </Card>
+          ) : (
+            <div className="d-flex flex-column gap-2">
+              {filteredNotifications.map((msg, index) => {
+                const actionText = msg?.text
+                  ? t(msg.text, { ns: msg.textNs || 'notify' })
+                  : ''
+                const snippetText = msg?.content ? ` — ${msg.content}` : ''
 
-        {notifies.length === 0 ? (
-          <Card.Body className="text-center py-5">
-            <FaBell className="fs-1 text-muted mb-3 opacity-50" />
-            <h5 className="text-muted">Aucune notification</h5>
-            <p className="small text-muted">Vous serez notifié lorsqu'il y aura des activités</p>
-          </Card.Body>
-        ) : (
-          <div className="list-group list-group-flush">
-            {notifies.map(notify => {
-              // ✅ Validar que notify existe
-              if (!notify || !notify._id) return null;
-              
-              return (
-                <Link
-                  key={notify._id}
-                  to={notify.url || '#'}
-                  className={`list-group-item list-group-item-action border-0 ${!notify.isRead ? 'bg-light' : ''}`}
-                  style={{
-                    padding: '16px 20px',
-                    transition: 'all 0.2s ease',
-                    cursor: 'pointer',
-                    textDecoration: 'none',
-                    borderBottom: '1px solid rgba(0,0,0,0.05)'
-                  }}
-                  onClick={() => handleMarkAsRead(notify)}
-                >
-                  <div className="d-flex gap-3 align-items-start">
-                    {/* Avatar */}
-                    <div className="flex-shrink-0">
-                      {notify.user?.avatar ? (
-                        <Image
-                          src={notify.user.avatar}
-                          width="45"
-                          height="45"
-                          className="rounded-circle"
-                          style={{ objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <div className="bg-secondary rounded-circle d-flex align-items-center justify-content-center" style={{ width: '45px', height: '45px' }}>
-                          {getNotifyIcon(notify.type)}
-                        </div>
-                      )}
-                    </div>
+                return (
+                  <Card
+                    key={msg?._id || index}
+                    className={`${!msg.isRead ? 'border-primary' : 'border-0'} shadow-sm rounded-3`}
+                    style={{
+                      backgroundColor: !msg.isRead ? '#f8f9ff' : '#ffffff',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <Card.Body className="py-2 px-2 px-sm-3">
+                      <div className="d-flex align-items-center justify-content-between gap-2">
+                        {/* Enlace principal con avatar, 2 líneas de texto y miniatura del post */}
+                        <Link
+                          to={msg.url}
+                          onClick={() => handleIsRead(msg)}
+                          className="d-flex align-items-center text-decoration-none text-dark flex-grow-1"
+                          style={{ minWidth: 0, gap: '10px' }}
+                        >
+                          {/* 1. Imagen del usuario */}
+                          <div className="flex-shrink-0">
+                            <Avatar
+                              src={msg?.user?.avatar}
+                              size={isMobile ? 'medium-avatar' : 'big-avatar'}
+                            />
+                          </div>
 
-                    {/* Contenido */}
-                    <div className="flex-grow-1">
-                      <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                        <div>
-                          <span className="fw-bold">
-                            {notify.user?.username || 'Utilisateur'}
-                          </span>
-                          <span className="text-muted ms-1">
-                            {notify.text || 'Vous a envoyé une notification'}
-                          </span>
-                        </div>
-                        <small className="text-muted flex-shrink-0">
-                          {formatDate(notify.createdAt)}
-                        </small>
+                          {/* 2. Bloque central de exactamente 2 líneas organizadas */}
+                          <div
+                            className="d-flex flex-column justify-content-center flex-grow-1"
+                            style={{
+                              minWidth: 0,
+                              gap: '3px',
+                              textAlign: isRTL ? 'right' : 'left'
+                            }}
+                          >
+                            {/* Línea 1: Usuario + acción / contenido */}
+                            <div
+                              className="text-truncate"
+                              style={{
+                                fontSize: isMobile ? '0.84rem' : '0.94rem',
+                                lineHeight: 1.3
+                              }}
+                            >
+                              <strong className={isRTL ? 'ms-1' : 'me-1'}>
+                                {msg?.user?.username || ''}
+                              </strong>
+                              <span>{actionText}</span>
+                              {snippetText && (
+                                <span className="text-muted">{snippetText}</span>
+                              )}
+                            </div>
+
+                            {/* Línea 2: Fecha relativa + badge de nuevo */}
+                            <div className="d-flex align-items-center gap-2" style={{ lineHeight: 1.25 }}>
+                              <small
+                                className="text-muted text-truncate"
+                                style={{ fontSize: isMobile ? '0.73rem' : '0.8rem' }}
+                              >
+                                {msg?.createdAt ? moment(msg.createdAt).fromNow() : ''}
+                              </small>
+                              {!msg.isRead && (
+                                <Badge
+                                  bg="primary"
+                                  pill
+                                  style={{ fontSize: isMobile ? '0.62rem' : '0.7rem' }}
+                                >
+                                  {t('new')}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* 3. Imagen / video del post */}
+                          {msg?.image && (
+                            <div
+                              className="flex-shrink-0"
+                              style={{
+                                width: isMobile ? '44px' : '52px',
+                                height: isMobile ? '44px' : '52px'
+                              }}
+                            >
+                              {msg.image.match(/video/i) ? (
+                                <video
+                                  src={msg.image}
+                                  style={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    borderRadius: '6px'
+                                  }}
+                                />
+                              ) : (
+                                <Image
+                                  src={msg.image}
+                                  alt="Post"
+                                  style={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    borderRadius: '6px'
+                                  }}
+                                />
+                              )}
+                            </div>
+                          )}
+                        </Link>
+
+                        {/* Menú de tres puntos */}
+                        <Dropdown align={isRTL ? 'start' : 'end'} className="flex-shrink-0">
+                          <Dropdown.Toggle
+                            variant="link"
+                            bsPrefix="p-0"
+                            className="text-muted px-1"
+                            style={{
+                              border: 'none',
+                              boxShadow: 'none',
+                              textDecoration: 'none',
+                              fontSize: isMobile ? '0.9rem' : '1rem'
+                            }}
+                          >
+                            <i className="fas fa-ellipsis-v" />
+                          </Dropdown.Toggle>
+
+                          <Dropdown.Menu style={{ fontSize: isMobile ? '0.85rem' : '1rem' }}>
+                            {!msg.isRead ? (
+                              <Dropdown.Item onClick={() => handleMarkAsRead(msg)}>
+                                <i className={`fas fa-check ${isRTL ? 'ms-2' : 'me-2'}`} />
+                                {t('markAsRead')}
+                              </Dropdown.Item>
+                            ) : (
+                              <Dropdown.Item onClick={() => handleMarkAsUnread(msg)}>
+                                <i className={`fas fa-envelope ${isRTL ? 'ms-2' : 'me-2'}`} />
+                                {t('markAsUnread')}
+                              </Dropdown.Item>
+                            )}
+
+                            <Dropdown.Item as={Link} to={msg.url}>
+                              <i className={`fas fa-external-link-alt ${isRTL ? 'ms-2' : 'me-2'}`} />
+                              {t('viewDetails')}
+                            </Dropdown.Item>
+
+                            <Dropdown.Divider />
+
+                            <Dropdown.Item className="text-danger">
+                              <i className={`fas fa-trash ${isRTL ? 'ms-2' : 'me-2'}`} />
+                              {t('delete')}
+                            </Dropdown.Item>
+                          </Dropdown.Menu>
+                        </Dropdown>
                       </div>
-                      
-                      {/* Contenido adicional */}
-                      {notify.content && (
-                        <p className="mb-1 text-muted small">
-                          "{notify.content.length > 50 
-                            ? notify.content.substring(0, 50) + '...' 
-                            : notify.content}"
-                        </p>
-                      )}
-                      
-                      {/* Imagen de la notificación */}
-                      {notify.image && (
-                        <Image 
-                          src={notify.image} 
-                          width="40" 
-                          height="40" 
-                          className="rounded mt-2"
-                          style={{ objectFit: 'cover' }}
-                        />
-                      )}
-                      
-                      {/* Indicador de no leído */}
-                      {!notify.isRead && (
-                        <Badge bg="primary" pill className="mt-2">
-                          Nouveau
-                        </Badge>
-                      )}
-                    </div>
+                    </Card.Body>
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+        </Col>
+      </Row>
+    </Container>
+  )
+}
 
-                    {/* Icono de acción */}
-                    <div className="flex-shrink-0">
-                      {getNotifyIcon(notify.type)}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-    </>
-  );
-};
-
-export default NotifyPage;
+export default NotifyPage

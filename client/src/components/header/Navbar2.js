@@ -4,7 +4,6 @@ import { useSelector, useDispatch } from 'react-redux';
 import { logout } from '../../redux/actions/authAction';
 import { useTranslation } from 'react-i18next';
 import { Link, useHistory } from 'react-router-dom';
-import Avatar from '../Avatar';
 import Card from 'react-bootstrap/Card';
 import {
   FaPlusCircle,
@@ -18,18 +17,17 @@ import {
   FaSignInAlt,
   FaUserPlus,
   FaShareAlt,
-  FaGlobe,
-  FaLanguage,
-  FaRobot,
   FaBars,
   FaPlus,
-  FaSearch,
   FaBell,
   FaUserCircle,
   FaDownload,
-  FaVideo
+  FaShoppingCart,
+  FaClipboardList,
+  FaInbox,
+  FaVideo,
+  FaStar,
 } from 'react-icons/fa';
-import { BsCartFill } from 'react-icons/bs';
 
 import { Navbar, Container, NavDropdown, Badge } from 'react-bootstrap';
 import VerifyModal from '../authAndVerify/VerifyModal';
@@ -37,7 +35,6 @@ import DesactivateModal from '../authAndVerify/DesactivateModal';
 import MultiCheckboxModal from './MultiCheckboxModal.';
 import ShareAppModal from '../shareAppModal';
 import Drawer from './Drawer';
-import useComponentDirection from '../../pages/google/LanguageManager';
 
 const Navbar2 = () => {
   const { auth, cart, notify, settings } = useSelector((state) => state);
@@ -56,24 +53,24 @@ const Navbar2 = () => {
   const [showDrawer, setShowDrawer] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
+  const [isNavbarVisible, setIsNavbarVisible] = useState(true);
+  const [lastScrollY, setLastScrollY] = useState(0);
   const notifyDropdownRef = useRef(null);
-  const dropdownRef = useRef(null);
-  const { dir, textAlign, isRTL, shouldIgnoreRTL } = useComponentDirection('Navbar2');
 
-  // Manejo del drawer
-  const handleDrawerOpen = () => setShowDrawer(true);
-  const handleDrawerClose = () => setShowDrawer(false);
+  const handleDrawerOpen = () => {
+    setShowDrawer(true);
+  };
 
-  // Detección de tamaño de pantalla
+  const handleDrawerClose = () => {
+    setShowDrawer(false);
+  };
+
   useEffect(() => {
     let timeoutId;
     const handleResize = () => {
       clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        setIsMobile(window.innerWidth < 700);
-      }, 100);
+      timeoutId = setTimeout(() => setIsMobile(window.innerWidth < 700), 100);
     };
-
     window.addEventListener('resize', handleResize);
     return () => {
       window.removeEventListener('resize', handleResize);
@@ -81,80 +78,47 @@ const Navbar2 = () => {
     };
   }, []);
 
-  // Detección PWA
+  useEffect(() => {
+    const controlNavbar = () => {
+      const currentScrollY = window.scrollY;
+      if (currentScrollY > lastScrollY && currentScrollY > 50) {
+        setIsNavbarVisible(false);
+        setDropdownOpen(false);
+      } else if (currentScrollY < lastScrollY) {
+        setIsNavbarVisible(true);
+      }
+      setLastScrollY(currentScrollY);
+    };
+    window.addEventListener('scroll', controlNavbar, { passive: true });
+    return () => window.removeEventListener('scroll', controlNavbar);
+  }, [lastScrollY]);
+
   useEffect(() => {
     if (window.matchMedia('(display-mode: standalone)').matches) {
       setIsPWAInstalled(true);
     }
-
     const handleInstallAvailable = () => setShowInstallButton(true);
     const handleInstalled = () => {
       setIsPWAInstalled(true);
       setShowInstallButton(false);
     };
-
     window.addEventListener('pwaInstallAvailable', handleInstallAvailable);
     window.addEventListener('pwaInstalled', handleInstalled);
-
     return () => {
       window.removeEventListener('pwaInstallAvailable', handleInstallAvailable);
       window.removeEventListener('pwaInstalled', handleInstalled);
     };
   }, []);
 
-  // Forzar mostrar en desarrollo
   useEffect(() => {
     if (process.env.NODE_ENV === 'development') {
       const timer = setTimeout(() => {
-        if (!showInstallButton && !isPWAInstalled) {
-          setShowInstallButton(true);
-        }
+        if (!showInstallButton && !isPWAInstalled) setShowInstallButton(true);
       }, 3000);
       return () => clearTimeout(timer);
     }
   }, [showInstallButton, isPWAInstalled]);
 
-  // Verificación PWA mejorada
-  useEffect(() => {
-    const checkPWAInstallation = () => {
-      const isInstalled =
-        window.matchMedia('(display-mode: standalone)').matches ||
-        window.navigator.standalone ||
-        localStorage.getItem('pwaInstalled') === 'true';
-
-      setIsPWAInstalled(isInstalled);
-      return isInstalled;
-    };
-
-    const installed = checkPWAInstallation();
-
-    if (!installed) {
-      const handleInstallAvailable = () => setShowInstallButton(true);
-      const handleInstalled = () => {
-        setIsPWAInstalled(true);
-        setShowInstallButton(false);
-      };
-
-      window.addEventListener('pwaInstallAvailable', handleInstallAvailable);
-      window.addEventListener('pwaInstalled', handleInstalled);
-
-      const installCheckInterval = setInterval(() => {
-        if (checkPWAInstallation()) {
-          clearInterval(installCheckInterval);
-        } else if (window.deferredPrompt && !showInstallButton) {
-          setShowInstallButton(true);
-        }
-      }, 2000);
-
-      return () => {
-        window.removeEventListener('pwaInstallAvailable', handleInstallAvailable);
-        window.removeEventListener('pwaInstalled', handleInstalled);
-        clearInterval(installCheckInterval);
-      };
-    }
-  }, [showInstallButton]);
-
-  // Manejador de instalación PWA
   const handleInstallPWA = async () => {
     try {
       if (window.installPWA) {
@@ -171,13 +135,10 @@ const Navbar2 = () => {
     }
   };
 
-  // Handlers de autenticación
   const handleLogout = () => {
     setDropdownOpen(false);
     dispatch(logout());
-    setTimeout(() => {
-      window.location.href = '/login';
-    }, 100);
+    setTimeout(() => (window.location.href = '/login'), 100);
   };
 
   const handleLogin = () => {
@@ -190,34 +151,30 @@ const Navbar2 = () => {
     history.push('/register');
   };
 
-  // Verificación de settings
   if (!settings || Object.keys(settings).length === 0) {
     return (
-      <nav className="navbar navbar-light bg-light" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1030 }}>
-        <span className="navbar-brand">{t('loading') || 'Cargando...'}</span>
+      <nav
+        className="navbar navbar-light bg-light nb2-fallback"
+        style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1030 }}
+      >
+        <span className="navbar-brand">Chargement...</span>
       </nav>
     );
   }
 
-  const totalItems = (cart?.items && Array.isArray(cart.items))
-    ? cart.items.reduce((acc, item) => acc + (item?.quantity || 0), 0)
-    : 0;
+  const unreadNotifications = notify?.data?.filter((n) => n && !n.isRead).length || 0;
 
-  // ✅ Calcular notificaciones no leídas correctamente
-  const unreadNotifications = notify?.data?.filter(n => n && !n.isRead).length || 0;
+  const cartItemCount =
+    cart?.items && Array.isArray(cart.items)
+      ? cart.items.reduce((acc, item) => acc + Number(item?.quantity || 0), 0)
+      : Number(cart?.totalItems || 0);
 
-  // MenuItem component
   const MenuItem = ({ icon: Icon, iconColor, to, onClick, children, danger = false }) => {
     const handleClick = (e) => {
-      if (onClick) {
-        onClick(e);
-      }
+      if (onClick) onClick(e);
       setDropdownOpen(false);
-      if (to) {
-        history.push(to);
-      }
+      if (to) history.push(to);
     };
-
     return (
       <NavDropdown.Item
         as="button"
@@ -232,16 +189,14 @@ const Navbar2 = () => {
           alignItems: 'center',
           fontWeight: '500',
           width: 'calc(100% - 16px)',
-          boxSizing: 'border-box',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
           background: 'transparent',
           border: 'none',
-          cursor: 'pointer'
+          cursor: 'pointer',
         }}
       >
-        <Icon className="me-2" style={{ color: iconColor, fontSize: '1rem', flexShrink: 0 }} />
+        {Icon && (
+          <Icon className="me-2" style={{ color: iconColor, fontSize: '1rem', flexShrink: 0 }} />
+        )}
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</span>
       </NavDropdown.Item>
     );
@@ -249,9 +204,8 @@ const Navbar2 = () => {
 
   return (
     <>
-      {/* NAVBAR FIJO */}
       <Navbar
-        className="navbar2"
+        className={`navbar2 ${!isNavbarVisible ? 'nb2-hidden' : ''}`}
         style={{
           zIndex: 1030,
           background: settings.style
@@ -259,7 +213,9 @@ const Navbar2 = () => {
             : 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)',
           padding: isMobile ? '6px 0' : '8px 0',
           boxShadow: '0 2px 15px rgba(0,0,0,0.1)',
-          minHeight: isMobile ? '56px' : '64px'
+          minHeight: isMobile ? '56px' : '64px',
+          transition: 'transform 0.3s ease-in-out',
+          transform: isNavbarVisible ? 'translateY(0)' : 'translateY(-100%)',
         }}
         fixed="top"
         expand="lg"
@@ -267,76 +223,28 @@ const Navbar2 = () => {
         <Container
           fluid
           className="align-items-center justify-content-between"
-          style={{
-            padding: isMobile ? '0 12px' : '0 20px',
-            maxWidth: '100%'
-          }}
+          style={{ padding: isMobile ? '0 12px' : '0 20px' }}
         >
-          {/* Logo y Brand */}
+          {/* Logo y marca */}
           <div className="d-flex align-items-center" style={{ minWidth: 0, flex: '0 1 auto' }}>
             <Link
               to="/"
-              onDoubleClick={(e) => {
-                e.preventDefault();
-                window.location.reload();
-              }}
               className="btn p-0"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
                 width: isMobile ? '32px' : '40px',
                 height: isMobile ? '32px' : '40px',
                 marginRight: isMobile ? '6px' : '10px',
-                background: 'transparent',
-                border: 'none',
-                borderRadius: '8px',
-                overflow: 'hidden',
-                flexShrink: 0
               }}
-              title="Click para ir al inicio - Doble click para recargar"
             >
               <img
                 src="/images/logo.png"
                 alt="Logo"
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  borderRadius: '6px'
-                }}
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                }}
+                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
               />
             </Link>
-
             {!isMobile && (
-              <Link
-                to="/"
-                onDoubleClick={(e) => {
-                  e.preventDefault();
-                  window.location.reload();
-                }}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  textDecoration: 'none',
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
-                title="Click para ir al inicio - Doble click para recargar"
-              >
-                <Navbar.Brand
-                  className="py-0 mb-0"
-                  style={{
-                    flexShrink: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    height: '100%'
-                  }}
-                >
+              <Link to="/" style={{ textDecoration: 'none' }}>
+                <Navbar.Brand className="py-0 mb-0">
                   <Card.Title
                     className="mb-0"
                     style={{
@@ -346,12 +254,6 @@ const Navbar2 = () => {
                       WebkitTextFillColor: 'transparent',
                       fontWeight: 'bold',
                       fontSize: '1.2rem',
-                      letterSpacing: '0.3px',
-                      margin: 0,
-                      padding: 0,
-                      lineHeight: '1.2',
-                      display: 'flex',
-                      alignItems: 'center'
                     }}
                   >
                     {t('appName') || 'MarketPlace'}
@@ -364,145 +266,67 @@ const Navbar2 = () => {
           {/* Iconos de acción */}
           <div
             className="d-flex align-items-center"
-            style={{
-              gap: isMobile ? '6px' : '10px',
-              flexShrink: 0,
-              marginLeft: 'auto'
-            }}
+            style={{ gap: isMobile ? '6px' : '10px', flexShrink: 0 }}
           >
-            {/* Búsqueda */}
-            <Link
-              to="/search"
-              className="icon-button"
-              style={{
-                width: isMobile ? '38px' : '42px',
-                height: isMobile ? '38px' : '42px',
-                borderRadius: '10px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'all 0.3s ease',
-                backgroundColor: settings.style ? 'rgba(255,255,255,0.1)' : 'rgba(102, 126, 234, 0.1)',
-                textDecoration: 'none'
-              }}
-            >
-              <FaSearch
-                size={isMobile ? 16 : 18}
-                style={{ color: '#667eea' }}
-                title={t('search') || 'Buscar'}
-              />
-            </Link>
-
-            {/* Botón Instalar PWA */}
             {showInstallButton && !isPWAInstalled && (
               <button
-                className="icon-button"
+                type="button"
                 onClick={handleInstallPWA}
+                className="icon-button"
                 style={{
                   width: isMobile ? '38px' : '42px',
                   height: isMobile ? '38px' : '42px',
                   borderRadius: '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: settings.style ? 'rgba(255,255,255,0.1)' : 'rgba(40, 167, 69, 0.1)',
+                  backgroundColor: settings.style
+                    ? 'rgba(255,255,255,0.1)'
+                    : 'rgba(40, 167, 69, 0.1)',
                   border: '2px solid #28a745',
-                  transition: 'all 0.3s ease',
                   animation: 'pulse 2s infinite',
-                  cursor: 'pointer'
                 }}
-                title={t('installPWA') || 'Instalar App'}
               >
-                <FaDownload
-                  size={isMobile ? 16 : 18}
-                  style={{ color: '#28a745' }}
-                />
+                <FaDownload size={isMobile ? 16 : 18} style={{ color: '#28a745' }} />
               </button>
             )}
 
-            {/* Botón Crear Video - Solo para usuarios autenticados */}
-            {auth.user && (
-              <Link
-                to="/create-video-page"
-                className="icon-button"
-                style={{
-                  width: isMobile ? '38px' : '42px',
-                  height: isMobile ? '38px' : '42px',
-                  borderRadius: '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                  transition: 'all 0.3s ease',
-                  boxShadow: '0 4px 12px rgba(102, 126, 234, 0.25)',
-                  textDecoration: 'none'
-                }}
-                title={t('createVideo') || 'Créer une vidéo'}
-              >
-                <FaVideo size={isMobile ? 14 : 16} style={{ color: 'white' }} />
-              </Link>
-            )}
-
-            {/* Botón Agregar Post - Solo para usuarios autenticados */}
-            {auth.user && (auth.user.role === "Super-utilisateur" || auth.user.role === "admin" || auth.user.role === "user") && (
-              <Link
-                to="/creer-annonce"
-                className="icon-button"
-                style={{
-                  width: isMobile ? '38px' : '42px',
-                  height: isMobile ? '38px' : '42px',
-                  borderRadius: '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'linear-gradient(135deg, #28a745 0%, #20c997 100%)',
-                  transition: 'all 0.3s ease',
-                  boxShadow: '0 4px 12px rgba(40, 167, 69, 0.25)',
-                  textDecoration: 'none'
-                }}
-                title={t('addPost') || 'Créer une annonce'}
-              >
-                <FaPlus size={isMobile ? 14 : 16} style={{ color: 'white' }} />
-              </Link>
-            )}
-
-            {/* Carrito de compras - Solo para usuarios autenticados */}
+            {/* CARRITO */}
             {auth.user && (
               <Link
                 to="/cart"
-                className="position-relative text-decoration-none d-flex align-items-center justify-content-center icon-button"
+                className="icon-button"
                 style={{
+                  position: 'relative',
                   width: isMobile ? '38px' : '42px',
                   height: isMobile ? '38px' : '42px',
                   borderRadius: '10px',
-                  backgroundColor: settings.style ? 'rgba(255,255,255,0.1)' : 'rgba(102, 126, 234, 0.1)',
-                  transition: 'all 0.3s ease',
-                  flexShrink: 0
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: settings.style
+                    ? 'rgba(255,255,255,0.1)'
+                    : 'rgba(102, 126, 234, 0.1)',
                 }}
-                title={t('cart') || 'Panier'}
               >
-                <BsCartFill size={isMobile ? 18 : 20} style={{ color: '#667eea' }} />
-                {totalItems > 0 && (
+                <FaShoppingCart size={isMobile ? 18 : 20} style={{ color: '#667eea' }} />
+                {cartItemCount > 0 && (
                   <Badge
                     pill
                     style={{
-                      fontSize: '0.6rem',
                       position: 'absolute',
-                      top: '-2px',
-                      [isRTL ? 'left' : 'right']: '-2px',
-                      padding: '3px 6px',
+                      top: '-6px',
+                      right: '-6px',
                       background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-                      border: '2px solid ' + (settings.style ? '#16213e' : '#ffffff'),
-                      boxShadow: '0 2px 6px rgba(245, 87, 108, 0.4)'
+                      fontSize: '0.6rem',
+                      padding: '3px 6px',
+                      minWidth: '20px',
                     }}
                   >
-                    {totalItems > 9 ? '9+' : totalItems}
+                    {cartItemCount > 9 ? '9+' : cartItemCount}
                   </Badge>
                 )}
               </Link>
             )}
 
-            {/* Notificaciones - Solo para usuarios autenticados */}
+            {/* Notificaciones */}
             {auth.user && (
               <div
                 className="position-relative icon-button"
@@ -514,34 +338,27 @@ const Navbar2 = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: settings.style ? 'rgba(255,255,255,0.1)' : 'rgba(102, 126, 234, 0.1)',
-                  transition: 'all 0.3s ease'
+                  backgroundColor: settings.style
+                    ? 'rgba(255,255,255,0.1)'
+                    : 'rgba(102, 126, 234, 0.1)',
                 }}
               >
-                <Link to={'/notify'} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Link to="/notify" style={{ display: 'flex' }}>
                   <FaBell
                     size={isMobile ? 18 : 20}
                     style={{ color: unreadNotifications > 0 ? '#f5576c' : '#667eea' }}
                   />
                 </Link>
-
                 {unreadNotifications > 0 && (
                   <Badge
                     pill
                     style={{
-                      fontSize: isMobile ? '0.6rem' : '0.65rem',
+                      fontSize: '0.6rem',
                       position: 'absolute',
                       top: '-4px',
                       right: '-4px',
-                      padding: isMobile ? '3px 6px' : '4px 7px',
+                      padding: '3px 6px',
                       background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-                      border: '2px solid white',
-                      boxShadow: '0 2px 8px rgba(245, 87, 108, 0.4)',
-                      minWidth: isMobile ? '18px' : '20px',
-                      height: isMobile ? '18px' : '20px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
                     }}
                   >
                     {unreadNotifications > 9 ? '9+' : unreadNotifications}
@@ -550,19 +367,14 @@ const Navbar2 = () => {
               </div>
             )}
 
-            {/* DROPDOWN DE USUARIO */}
+            {/* Dropdown usuario */}
             <NavDropdown
               align="end"
               show={dropdownOpen}
               onToggle={(isOpen) => setDropdownOpen(isOpen)}
               title={
                 <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    position: 'relative',
-                    cursor: 'pointer'
-                  }}
+                  style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
                   onClick={() => setDropdownOpen(!dropdownOpen)}
                 >
                   {auth.user ? (
@@ -573,20 +385,23 @@ const Navbar2 = () => {
                         borderRadius: '10px',
                         padding: '2px',
                         background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                        boxShadow: '0 4px 12px rgba(102, 126, 234, 0.25)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
                       }}
                     >
-                      <Avatar
-                        src={auth.user.avatar}
-                        size="medium-avatar"
+                      <img
+                        src={
+                          auth.user.avatar ||
+                          'https://res.cloudinary.com/dzd58nm3l/image/upload/v1780538635/defalut-avatar_tfvwxr.png'
+                        }
+                        alt="avatar"
                         style={{
                           borderRadius: '8px',
-                          objectFit: 'cover',
                           width: '100%',
-                          height: '100%'
+                          height: '100%',
+                          objectFit: 'cover',
+                        }}
+                        onError={(e) => {
+                          e.target.src =
+                            'https://res.cloudinary.com/dzd58nm3l/image/upload/v1780538635/defalut-avatar_tfvwxr.png';
                         }}
                       />
                     </div>
@@ -596,10 +411,12 @@ const Navbar2 = () => {
                         width: isMobile ? '38px' : '42px',
                         height: isMobile ? '38px' : '42px',
                         borderRadius: '10px',
-                        backgroundColor: settings.style ? 'rgba(255,255,255,0.1)' : 'rgba(102, 126, 234, 0.1)',
+                        backgroundColor: settings.style
+                          ? 'rgba(255,255,255,0.1)'
+                          : 'rgba(102, 126, 234, 0.1)',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center'
+                        justifyContent: 'center',
                       }}
                     >
                       <FaUserCircle size={isMobile ? 22 : 26} style={{ color: '#667eea' }} />
@@ -613,21 +430,21 @@ const Navbar2 = () => {
               <div className="dropdown-scroll-wrapper">
                 {auth.user ? (
                   <>
-                    {/* Header del usuario */}
+                    {/* Header usuario */}
                     <div className="user-header">
                       <div className="d-flex align-items-center gap-3">
-                        <div className="user-avatar-wrapper">
-                          <Avatar src={auth.user.avatar} size="medium-avatar" />
-                        </div>
                         <div className="flex-grow-1">
                           <div className="fw-bold text-white user-name">
-                            {auth.user.username || auth.user.name || 'Usuario'}
-                          </div>
-                          <div className="user-role-badge">
-                            {auth.user.role === 'admin' ? `👑 ${t('admin') || 'Admin'}` :
-                              auth.user.role === 'Moderateur' ? `🛡️ ${t('moderator') || 'Moderador'}` :
-                                auth.user.role === 'Super-utilisateur' ? `⭐ ${t('superUser') || 'Super Usuario'}` :
-                                  `👤 ${t('user') || 'Usuario'}`}
+                            {auth.user.username} -
+                            <div className="user-role-badge">
+                              {auth.user.role === 'admin'
+                                ? '👑 Admin'
+                                : auth.user.role === 'Moderateur'
+                                ? '🛡️ Modérateur'
+                                : auth.user.role === 'Super-utilisateur'
+                                ? '⭐ Super Utilisateur'
+                                : '👤 Utilisateur'}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -635,110 +452,145 @@ const Navbar2 = () => {
 
                     <NavDropdown.Divider />
 
-                    <MenuItem icon={FaVideo} iconColor="#667eea" to='/create-video-page'>
+                    {/* Opciones de publicación y userPro */}
+                    <MenuItem icon={FaPlusCircle} iconColor="#28a745" to="/creer-annonce">
+                      Publier une annonce
+                    </MenuItem>
+                    <MenuItem icon={FaVideo} iconColor="#667eea" to="/create-video-page">
                       Créer une vidéo
                     </MenuItem>
+                    <MenuItem icon={FaStar} iconColor="#ffc107" to="/userpro">
+                      Devenir userPro
+                    </MenuItem>
 
-                    {/* Admin options */}
-                    {auth.user.role === "admin" && (
+                    {auth.user.role === 'admin' && (
+                      <MenuItem icon={FaPlus} iconColor="#28a745" to="/create-video-page">
+                        Publier une œuvre
+                      </MenuItem>
+                    )}
+
+                    {/* Achats y commandes */}
+                    {auth.user.role === 'admin' ? (
+                      <MenuItem icon={FaShoppingCart} iconColor="#ffc107" to="/adminorders">
+                        Voir les achats
+                      </MenuItem>
+                    ) : (
+                      <MenuItem icon={FaShoppingCart} iconColor="#ffc107" to="/user/orders">
+                        Voir mes achats
+                      </MenuItem>
+                    )}
+
+                    <MenuItem icon={FaPlus} iconColor="#28a745" to="/creer-une-commande">
+                      Créer une commande
+                    </MenuItem>
+                    <MenuItem icon={FaClipboardList} iconColor="#17a2b8" to="/mes-commandes">
+                      Mes commandes
+                    </MenuItem>
+
+                    {auth.user.role === 'admin' && (
+                      <MenuItem icon={FaInbox} iconColor="#fd7e14" to="/encargos-recibidos">
+                        Commandes reçues
+                      </MenuItem>
+                    )}
+
+                    {/* Perfil, info y compartir */}
+                    <MenuItem
+                      icon={FaUserCircle}
+                      iconColor="#667eea"
+                      to={`/profile/${auth.user._id}`}
+                    >
+                      Mon Profil
+                    </MenuItem>
+                    <MenuItem icon={FaInfoCircle} iconColor="#6c757d" to="/infoaplicacionn">
+                      Informations
+                    </MenuItem>
+                    <MenuItem
+                      icon={FaShareAlt}
+                      iconColor="#ffc107"
+                      onClick={() => setShowShareModal(true)}
+                    >
+                      Partager l'App
+                    </MenuItem>
+
+                    {/* Acciones de administración y tiendas */}
+                    {(auth.user.role === 'admin' || auth.user.role === 'Super-utilisateur') && (
                       <>
-                        <MenuItem icon={FaShieldAlt} iconColor="#ffc107" to='/admin/posts'>
+                        <NavDropdown.Divider />
+                        <MenuItem icon={FaShieldAlt} iconColor="#ffc107" to="/admin/posts">
                           Approbation
                         </MenuItem>
-                        <MenuItem icon={FaUsers} iconColor="#28a745" to='/admindashboard'>
-                          Admin dashboard
+                        <MenuItem icon={FaUsers} iconColor="#28a745" to="/admindashboard">
+                          Dashboard Admin
+                        </MenuItem>
+                        <MenuItem icon={FaUserCog} iconColor="#667eea" to="/users">
+                          Gestion utilisateurs
+                        </MenuItem>
+                        <MenuItem icon={FaTools} iconColor="#6c757d" to="/users/roles">
+                          Gestion rôles
                         </MenuItem>
                       </>
                     )}
 
-                    <MenuItem icon={FaUserCircle} iconColor="#667eea" to={`/profile/${auth.user._id}`}>
-                      {t('profile') || 'Mi Perfil'}
-                    </MenuItem>
-
-                    <MenuItem icon={FaInfoCircle} iconColor="#6c757d" to="/infoaplicacionn">
-                      {t('appInfo') || 'Información'}
-                    </MenuItem>
-
-                    {auth.user.role === "admin" && (
-                      <MenuItem icon={FaTools} iconColor="#6c757d" to="/users/roles">
-                        {t('roles') || 'Roles'}
-                      </MenuItem>
-                    )}
-
-                    <MenuItem icon={FaShareAlt} iconColor="#ffc107" onClick={() => setShowShareModal(true)}>
-                      {t('shareApp') || 'Compartir App'}
-                    </MenuItem>
-
-                    {/* Panel de Admin - Sección de Tiendas */}
-                    {auth.user.role === "admin" && (
+                    {auth.user.role === 'admin' && (
                       <>
                         <NavDropdown.Divider />
-                        <div className="admin-panel-header">
+                        <div className="admin-panel-header px-3 py-1 small fw-bold text-muted">
                           <FaStore className="me-2" size={14} />
-                          {t('storeManagement') || 'Gestión de Tiendas'}
+                          Gestion des boutiques
                         </div>
-
                         <MenuItem icon={FaPlusCircle} iconColor="#28a745" to="/create-boutique">
-                          {t('createStore') || 'Crear tienda'}
+                          Créer une boutique
                         </MenuItem>
-
-                        <MenuItem icon={FaStore} iconColor="#667eea" to={`/boutique/${auth.user._id}`}>
-                          {t('myStore') || 'Mi tienda'}
+                        <MenuItem
+                          icon={FaStore}
+                          iconColor="#667eea"
+                          to={`/boutique/${auth.user._id}`}
+                        >
+                          Ma boutique
                         </MenuItem>
-
                         <MenuItem icon={FaStore} iconColor="#ffc107" to="/boutiques">
-                          {t('allStores') || 'Todas las tiendas'}
+                          Toutes les boutiques
                         </MenuItem>
-
                         <MenuItem icon={FaStore} iconColor="#28a745" to="/mes-boutiques">
-                          {t('myStoresList') || 'Mis tiendas'}
+                          Mes boutiques
                         </MenuItem>
-
-                        <MenuItem icon={FaUsers} iconColor="#28a745" to="/users">
-                          {t('users') || 'Usuarios'}
-                        </MenuItem>
-
                         <MenuItem icon={FaUserCog} iconColor="#667eea" to="/usersactionn">
-                          {t('userActions') || 'Acciones de usuario'}
+                          Actions utilisateurs
                         </MenuItem>
                       </>
                     )}
 
                     <NavDropdown.Divider />
-
-                    <MenuItem
-                      icon={FaSignOutAlt}
-                      iconColor="#dc3545"
-                      onClick={handleLogout}
-                      danger
-                    >
-                      <span className="fw-bold">{t('logout') || 'Cerrar Sesión'}</span>
+                    <MenuItem icon={FaSignOutAlt} iconColor="#dc3545" onClick={handleLogout} danger>
+                      Se déconnecter
                     </MenuItem>
                   </>
                 ) : (
                   <>
                     <MenuItem icon={FaSignInAlt} iconColor="#28a745" onClick={handleLogin}>
-                      {t('login') || 'Iniciar Sesión'}
+                      Se connecter
                     </MenuItem>
-
                     <MenuItem icon={FaUserPlus} iconColor="#667eea" onClick={handleRegister}>
-                      {t('register') || 'Registrarse'}
+                      S'inscrire
                     </MenuItem>
-
                     <MenuItem icon={FaInfoCircle} iconColor="#6c757d" to="/infoaplicacionn">
-                      {t('appInfo') || 'Información'}
+                      Informations
                     </MenuItem>
-
-                    <MenuItem icon={FaShareAlt} iconColor="#ffc107" onClick={() => setShowShareModal(true)}>
-                      {t('shareApp') || 'Compartir App'}
+                    <MenuItem
+                      icon={FaShareAlt}
+                      iconColor="#ffc107"
+                      onClick={() => setShowShareModal(true)}
+                    >
+                      Partager l'App
                     </MenuItem>
                   </>
                 )}
               </div>
             </NavDropdown>
 
-            {/* Botón de menú móvil */}
+            {/* BOTÓN DEL DRAWER */}
             <button
+              type="button"
               onClick={handleDrawerOpen}
               className="icon-button"
               style={{
@@ -748,245 +600,58 @@ const Navbar2 = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: settings.style ? 'rgba(255,255,255,0.1)' : 'rgba(102, 126, 234, 0.1)',
+                backgroundColor: settings.style
+                  ? 'rgba(255,255,255,0.1)'
+                  : 'rgba(102, 126, 234, 0.1)',
                 border: 'none',
-                transition: 'all 0.3s ease',
                 cursor: 'pointer',
-                marginLeft: isMobile ? '4px' : '6px'
+                transition: 'all 0.3s ease',
               }}
-              title={t('menu') || "Menú"}
+              title={t('menu') || 'Menu'}
+              aria-label="Abrir menú"
             >
               <FaBars
                 size={isMobile ? 18 : 20}
-                style={{
-                  color: settings.style ? '#ffffff' : '#667eea'
-                }}
+                style={{ color: settings.style ? '#ffffff' : '#667eea' }}
               />
             </button>
           </div>
         </Container>
       </Navbar>
 
-      {/* ESPACIO PARA COMPENSAR EL NAVBAR FIJO */}
-      <div style={{
-        height: isMobile ? '56px' : '64px',
-        minHeight: isMobile ? '56px' : '64px'
-      }} />
+      <div style={{ height: isMobile ? '56px' : '64px' }} />
 
-      {/* ESTILOS CSS COMPLETOS */}
-      <style>{`
-        /* Animación PWA */
-        @keyframes pulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.05); }
-        }
-        
-        /* Iconos interactivos */
-        .icon-button {
-          cursor: pointer;
-          transition: all 0.3s ease;
-          -webkit-tap-highlight-color: transparent;
-        }
-
-        .icon-button:hover,
-        .icon-button:active {
-          transform: translateY(-2px);
-          box-shadow: 0 6px 16px rgba(102, 126, 234, 0.25) !important;
-        }
-
-        /* Items del menú */
-        .custom-menu-item {
-          color: ${settings.style ? '#ffffff' : '#333333'} !important;
-          cursor: pointer;
-          -webkit-tap-highlight-color: transparent;
-          background: transparent !important;
-        }
-
-        .custom-menu-item:hover,
-        .custom-menu-item:focus {
-          background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%) !important;
-          transform: translateX(4px);
-        }
-
-        .custom-menu-item.text-danger:hover,
-        .custom-menu-item.text-danger:focus {
-          background: linear-gradient(135deg, rgba(220, 53, 69, 0.1) 0%, rgba(245, 87, 108, 0.1) 100%) !important;
-        }
-
-        /* Dropdown scroll */
-        .dropdown-scroll-wrapper {
-          max-height: 70vh;
-          overflow-y: auto;
-          overflow-x: hidden;
-          padding: 8px 0;
-          width: 100%;
-          -webkit-overflow-scrolling: touch;
-        }
-
-        .dropdown-scroll-wrapper::-webkit-scrollbar {
-          width: 4px;
-        }
-
-        .dropdown-scroll-wrapper::-webkit-scrollbar-track {
-          background: ${settings.style ? 'rgba(255,255,255,0.05)' : '#f1f1f1'};
-          border-radius: 10px;
-        }
-
-        .dropdown-scroll-wrapper::-webkit-scrollbar-thumb {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          border-radius: 10px;
-        }
-
-        /* Header del usuario */
-        .user-header {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          padding: 16px;
-          margin: 0 0 8px 0;
-          border-radius: 12px 12px 0 0;
-        }
-
-        .user-avatar-wrapper {
-          width: 50px;
-          height: 50px;
-          border-radius: 50%;
-          border: 3px solid white;
-          padding: 2px;
-          background: white;
-          flex-shrink: 0;
-        }
-
-        .user-name {
-          font-size: 1rem;
-          word-break: break-word;
-        }
-
-        .user-role-badge {
-          font-size: 0.8rem;
-          background-color: rgba(255,255,255,0.2);
-          padding: 4px 10px;
-          border-radius: 20px;
-          display: inline-block;
-          margin-top: 4px;
-          color: white;
-          font-weight: 600;
-        }
-
-        /* Admin panel header */
-        .admin-panel-header {
-          background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
-          padding: 10px 16px;
-          margin: 4px 12px 8px 12px;
-          border-radius: 8px;
-          color: white;
-          font-weight: 700;
-          font-size: 0.85rem;
-          display: flex;
-          align-items: center;
-          box-shadow: 0 4px 12px rgba(255, 107, 107, 0.25);
-        }
-
-        /* Dropdown posicionamiento */
-        #nav-user-dropdown + .dropdown-menu {
-          position: absolute !important;
-          right: 0 !important;
-          left: auto !important;
-          top: 100% !important;
-          margin-top: 8px !important;
-          width: 290px !important;
-          min-width: 290px !important;
-          max-width: 290px !important;
-          transform: none !important;
-          border: none !important;
-          border-radius: 12px !important;
-          box-shadow: 0 10px 30px rgba(0,0,0,0.15) !important;
-          background: ${settings.style ? '#2d3748' : '#ffffff'} !important;
-          padding: 0 !important;
-          overflow: hidden !important;
-          z-index: 1050 !important;
-        }
-
-        /* Divider */
-        .dropdown-divider {
-          border-color: ${settings.style ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'} !important;
-          margin: 8px 12px !important;
-        }
-
-        /* Optimización para móviles */
-        @media (max-width: 700px) {
-          #nav-user-dropdown + .dropdown-menu {
-            right: 8px !important;
-            width: 280px !important;
-            min-width: 280px !important;
-            max-width: 280px !important;
-          }
-
-          .user-header {
-            padding: 14px;
-          }
-
-          .user-avatar-wrapper {
-            width: 45px;
-            height: 45px;
-          }
-
-          .user-name {
-            font-size: 0.95rem;
-          }
-
-          .user-role-badge {
-            font-size: 0.75rem;
-            padding: 3px 8px;
-          }
-
-          .custom-menu-item {
-            padding: 10px 14px !important;
-            margin: 3px 6px !important;
-            width: calc(100% - 12px) !important;
-          }
-        }
-      `}</style>
-
-
-
-
-
- {/* Modales */}
- <VerifyModal
-        show={showVerifyModal}
-        onClose={() => setShowVerifyModal(false)}
-      />
-
-      <DesactivateModal
-        show={showDeactivatedModal}
-        onClose={() => setShowDeactivatedModal(false)}
-      />
-
-      <MultiCheckboxModal
-        show={showFeaturesModal}
-        onClose={() => setShowFeaturesModal(false)}
-      />
-
-      <ShareAppModal
-        show={showShareModal}
-        onClose={() => setShowShareModal(false)}
-      />
-
+      {/* DRAWER */}
       <Drawer
         show={showDrawer}
         onHide={handleDrawerClose}
         position="start"
-        title={t('menu') || "Menú"}
+        title={t('menu') || 'Menu'}
         user={auth.user}
       />
-    
 
+      {/* Modales */}
+      <VerifyModal show={showVerifyModal} onClose={() => setShowVerifyModal(false)} />
+      <DesactivateModal show={showDeactivatedModal} onClose={() => setShowDeactivatedModal(false)} />
+      <MultiCheckboxModal show={showFeaturesModal} onClose={() => setShowFeaturesModal(false)} />
+      <ShareAppModal show={showShareModal} onClose={() => setShowShareModal(false)} />
 
-
-
-
-
-
-
+      {/* Estilos CSS */}
+      <style>{`
+        .nb2-hidden { transform: translateY(-100%); }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+        .icon-button { cursor: pointer; transition: all 0.3s ease; }
+        .icon-button:hover { transform: translateY(-2px); }
+        .custom-menu-item { color: ${settings.style ? '#ffffff' : '#333333'} !important; cursor: pointer; background: transparent !important; }
+        .custom-menu-item:hover { background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%) !important; transform: translateX(4px); }
+        .dropdown-scroll-wrapper { max-height: 70vh; overflow-y: auto; padding: 8px 0; }
+        .user-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 16px; margin: 0 0 8px 0; border-radius: 12px 12px 0 0; }
+        .user-avatar-wrapper { width: 50px; height: 50px; border-radius: 50%; border: 3px solid white; padding: 2px; background: white; }
+        .user-name { font-size: 1rem; }
+        .user-role-badge { font-size: 0.8rem; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; display: inline-block; margin-top: 4px; color: white; }
+        #nav-user-dropdown + .dropdown-menu { position: absolute !important; right: 0 !important; left: auto !important; width: 290px !important; border-radius: 12px !important; background: ${settings.style ? '#2d3748' : '#ffffff'} !important; }
+        @media (max-width: 700px) { #nav-user-dropdown + .dropdown-menu { width: 280px !important; } .custom-menu-item { padding: 10px 14px !important; } }
+      `}</style>
     </>
   );
 };

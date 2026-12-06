@@ -244,27 +244,10 @@ const Home = () => {
               <div className="d-flex justify-content-between align-items-center mb-3">
                 <div>
                   <h5 className="h4 fw-bold mb-0">🏪 Boutiques</h5>
-                  <p className="text-muted mb-0 small">Découvrez nos boutiques partenaires</p>
-                </div>
+                   </div>
                 <div className="d-flex gap-2">
-                  <Button 
-                    variant="outline-purple" 
-                    className="rounded-circle p-2" 
-                    onClick={() => scrollBoutiques('left')} 
-                    disabled={!showLeftArrow} 
-                    style={{ width: '40px', height: '40px' }}
-                  >
-                    <ChevronLeft size={20} />
-                  </Button>
-                  <Button 
-                    variant="outline-purple" 
-                    className="rounded-circle p-2" 
-                    onClick={() => scrollBoutiques('right')} 
-                    disabled={!showRightArrow} 
-                    style={{ width: '40px', height: '40px' }}
-                  >
-                    <ChevronRight size={20} />
-                  </Button>
+                 
+                
                   <Button 
                     variant="outline-purple" 
                     className="rounded-pill px-4 ms-2" 
